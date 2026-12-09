@@ -30,7 +30,13 @@ export const UI = {
         if(t.closest('#btn-save')) { Store.save(true); return; }
         if(t.closest('#btn-reset')) { Store.reset(); return; }
         if(t.closest('#btn-theme-toggle')) { this.toggleTheme(); return; }
-        if(t.closest('#btn-start')) { Store.startGame(document.getElementById("inp-name").value); return; }
+        if(t.closest('#btn-start')) { Store.startGame(document.getElementById("inp-name").value, this.startMode || 'easy'); return; }
+        const modeBtn = t.closest('[data-start-mode]');
+        if(modeBtn) {
+            this.startMode = modeBtn.dataset.startMode;
+            document.querySelectorAll('[data-start-mode]').forEach(el => el.classList.toggle('mode-active', el === modeBtn));
+            return;
+        }
         if(t.closest('#btn-scout')) { Engine.scoutYouth(); return; }
 
         // --- NAV VANUIT "MEER" MENU (mobiel) ---

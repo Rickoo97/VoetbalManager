@@ -194,11 +194,13 @@ export const Store = {
         UI.applyTheme();
     },
 
-    startGame(customName) {
+    startGame(customName, mode = 'easy') {
+        const diff = CONFIG.difficulties[mode] || CONFIG.difficulties.easy;
+        this.state.game.mode = CONFIG.difficulties[mode] ? mode : 'easy';
         // Sanitize: naam wordt in HTML gebruikt, dus geen speciale tekens
         const cleanName = (customName || "").replace(/[<>&"']/g, "").trim().slice(0, 30);
         this.state.club.name = cleanName || "Mijn Club FC";
-        this.state.club.budget = CONFIG.startBudget;
+        this.state.club.budget = diff.startBudget;
         this.state.club.facilities = { stadium: 1, training: 1, medical: 1 };
         this.state.club.tactic = "neutral";
         this.state.club.shirtSponsor = null;
@@ -241,6 +243,12 @@ export const Store = {
         Engine.assignRival(true);
         Engine.generateShirtSponsorOffers();
         Engine.generateStadiumSponsorOffers();
+        // Makkelijke modus: beste shirtsponsor-aanbieding meteen getekend, voor een heel seizoen
+        if(diff.autoShirtSponsor && this.state.club.shirtSponsorOffers.length > 0) {
+            const best = this.state.club.shirtSponsorOffers.reduce((a, b) => a.amount > b.amount ? a : b);
+            this.state.club.shirtSponsor = { name: best.name, amount: best.amount, weeksLeft: Engine.getSeasonLength() };
+            this.state.club.shirtSponsorOffers = [];
+        }
         Engine.initCupSeason();
 
         Engine.determineObjective()

@@ -18,6 +18,10 @@ export const Engine = {
             // Trek willekeurig 5 tot 12 punten van alle stats af
             const penalty = 5 + Math.floor(Math.random() * 8);
             this.applyStatPenalty(p, penalty);
+            // Geen uitschieters: een Div 5-club heeft geen spelers van 65+ (die
+            // zouden met de nieuwe salarissen ook het budget opslokken)
+            const cap = 52 + Math.floor(Math.random() * 7); // 52-58
+            if(p.ovr > cap) this.applyStatPenalty(p, p.ovr - cap);
         });
 
         return s.sort((a,b)=>b.ovr-a.ovr); 
@@ -40,7 +44,7 @@ export const Engine = {
     },
 
     // Salaris: groeit sterk met de rating (ovr^3.2), zodat lonen de grootste kostenpost zijn.
-    // Richtwaarden: ovr 50 ≈ €2.150/wk, ovr 65 ≈ €5.100/wk, ovr 80 ≈ €10.100/wk, ovr 90 ≈ €14.900/wk.
+    // Richtwaarden: ovr 50 ≈ €1.950/wk, ovr 65 ≈ €4.500/wk, ovr 80 ≈ €8.800/wk, ovr 90 ≈ €12.800/wk.
     // Een gemiddelde selectie kost zo ±80-90% van de wekelijkse sponsor- en ticketinkomsten.
     calcWage(p) {
         const base = Math.pow(Math.max(1, p.ovr), CONFIG.economy.wageExponent) / CONFIG.economy.wageDivisor;
