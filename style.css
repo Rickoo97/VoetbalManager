@@ -283,6 +283,19 @@ tbody tr:hover { background: rgba(128,128,128,0.07); }
 .chip { padding: 6px 12px; border-radius: 20px; background: var(--bg-body); cursor: pointer; border: 1px solid var(--border); }
 .chip.active { background: var(--accent); color: #06250f; border-color: var(--accent); font-weight: bold; }
 
+/* MODUSKEUZE (startscherm) */
+.mode-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mode-option {
+  display: flex; flex-direction: column; gap: 6px; text-align: left;
+  padding: 14px; border-radius: 10px; cursor: pointer;
+  background: var(--bg-body); color: var(--text-main);
+  border: 2px solid var(--border);
+}
+.mode-option .mode-title { font-weight: bold; font-size: 15px; }
+.mode-option .mode-desc { font-size: 12px; color: var(--text-muted); line-height: 1.4; font-weight: normal; }
+.mode-option.mode-active { border-color: var(--accent); background: rgba(34,197,94,0.1); }
+@media (max-width: 420px) { .mode-picker { grid-template-columns: 1fr; } }
+
 /* TOAST */
 .toast {
   position: fixed; bottom: 30px; right: 30px;

@@ -2,14 +2,25 @@ import { Store } from './store.js';
 import { CONFIG } from './config.js';
 import { UTILS } from './utils.js';
 import { Engine } from './engine.js';
-import { ACHIEVEMENTS } from './career.js'; 
+import { ACHIEVEMENTS } from './career.js';
+
+// Gekozen modus op het startscherm (standaard: makkelijk)
+const UI_startMode = () => (window.UI && window.UI.startMode) || 'easy'; 
 
 export const Views = {
     Welcome() {
         const d=document.createElement('div'); d.className="card"; d.style.textAlign="center"; d.style.maxWidth="400px"; d.style.margin="100px auto";
         // Visuele upgrade: Een groot logo boven de titel
         const demoLogo = UTILS.getClubBadge("FC Start", 60);
-        d.innerHTML=`${demoLogo}<h1 style="margin-top:15px">${CONFIG.gameTitle}</h1><p class="muted">Start je carrière.</p><div style="margin:30px 0"><label style="display:block;margin-bottom:10px">Clubnaam</label><input type="text" id="inp-name" value="FC Breda" style="padding:10px;width:100%;border-radius:8px;border:1px solid #444;background:var(--bg-body);color:var(--text-main)"></div><button class="primary" id="btn-start" style="width:100%">Start Carrière</button>`;
+        d.innerHTML=`${demoLogo}<h1 style="margin-top:15px">${CONFIG.gameTitle}</h1><p class="muted">Start je carrière.</p><div style="margin:30px 0"><label style="display:block;margin-bottom:10px">Clubnaam</label><input type="text" id="inp-name" value="FC Breda" style="padding:10px;width:100%;border-radius:8px;border:1px solid #444;background:var(--bg-body);color:var(--text-main)"></div>
+            <div style="margin:0 0 25px"><label style="display:block;margin-bottom:10px">Moeilijkheid</label>
+                <div class="mode-picker">${Object.entries(CONFIG.difficulties).map(([k, m]) => `
+                    <button type="button" class="mode-option ${(UI_startMode() === k) ? 'mode-active' : ''}" data-start-mode="${k}">
+                        <span class="mode-title">${m.icon} ${m.name}</span>
+                        <span class="mode-desc">${m.desc}</span>
+                    </button>`).join("")}
+                </div>
+            </div><button class="primary" id="btn-start" style="width:100%">Start Carrière</button>`;
         return d;
     },
 
@@ -919,7 +930,7 @@ export const Views = {
         const statBox = (label, val) => `<div style="text-align:center; padding:8px; background:var(--bg-body); border-radius:8px"><div class="muted" style="font-size:11px">${label}</div><div style="font-size:18px; font-weight:bold">${val}</div></div>`;
         const profile = `<div class="card">
             <h3 style="margin-top:0">👔 Managersprofiel</h3>
-            <div class="muted" style="font-size:12px; margin-bottom:10px">⭐ Reputatie ${rep}/100 (${Engine.reputationLabel(rep)}) • Clubs: ${car.clubs.length ? car.clubs.join(', ') : '-'}</div>
+            <div class="muted" style="font-size:12px; margin-bottom:10px">⭐ Reputatie ${rep}/100 (${Engine.reputationLabel(rep)}) • Clubs: ${car.clubs.length ? car.clubs.join(', ') : '-'}${CONFIG.difficulties[Store.state.game.mode] ? ` • Modus: ${CONFIG.difficulties[Store.state.game.mode].icon} ${CONFIG.difficulties[Store.state.game.mode].name}` : ''}</div>
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(90px, 1fr)); gap:8px">
                 ${statBox('Wedstrijden', st.matches)}
                 ${statBox('W / G / V', `${st.wins}/${st.draws}/${st.losses}`)}

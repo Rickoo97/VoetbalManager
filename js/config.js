@@ -1,5 +1,5 @@
 export const CONFIG = {
-    version: "3.15.0", 
+    version: "3.16.0", 
     gameTitle: "Online Voetbal Manager",
     startBudget: 150000,
     currency: "€",
@@ -12,6 +12,22 @@ export const CONFIG = {
 
     // KNVB Beker: premie per gewonnen ronde (1/8, kwart, halve, finale) en voor de verliezend finalist
     cupPrizes: { rounds: [40000, 75000, 125000, 300000], runnerUp: 125000 },
+
+    // Moeilijkheidsgraad (kies je bij een nieuw spel)
+    difficulties: {
+        easy: {
+            name: "Makkelijk", icon: "🙂",
+            startBudget: 500000,
+            autoShirtSponsor: true,
+            desc: "Je start met € 500.000 en er is al een shirtsponsor getekend voor het hele seizoen. Ideaal om het spel te leren kennen."
+        },
+        hard: {
+            name: "Moeilijk", icon: "💀",
+            startBudget: 150000,
+            autoShirtSponsor: false,
+            desc: "Je start met € 150.000 en geen sponsors. Alles regel je zelf — elke euro telt."
+        }
+    },
 
     // Kans per speelronde op een clubgebeurtenis (investeerder, schandaal, blessuregolf, ...)
     eventChance: 0.15,
@@ -31,7 +47,7 @@ export const CONFIG = {
     // Economie
     economy: {
         wageExponent: 3.2,          // salaris = ovr^wageExponent / wageDivisor (per week)
-        wageDivisor: 125,
+        wageDivisor: 140,
         debtInterestPerWeek: 0.01,  // 1% rente per week over een negatief saldo
     },
 
