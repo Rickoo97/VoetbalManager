@@ -105,12 +105,21 @@ export const Views = {
         if(!shirtSp && !stadiumSp) {
             sponsorHtml = `<div class="card" style="background:rgba(239, 68, 68, 0.1); border-color:#ef4444">⚠️ <strong>Geen sponsors!</strong> Ga snel naar Sponsors om deals te sluiten.</div>`;
         } else {
-            let lines = [];
-            if(shirtSp) lines.push(`👕 Shirtsponsor: <strong>${shirtSp.name}</strong> (+${UTILS.fmtMoney(shirtSp.amount)}/wk)`);
-            else lines.push(`⚠️ <strong>Geen shirtsponsor</strong>`);
-            if(stadiumSp) lines.push(`🏟️ Stadionsponsor: <strong>${stadiumSp.name}</strong> (+${UTILS.fmtMoney(stadiumSp.amount)}/wk)`);
-            else lines.push(`⚠️ <strong>Geen stadionsponsor</strong>`);
-            sponsorHtml = `<div class="card" style="background:rgba(34,197,94,0.1); border-color:#22c55e">${lines.join("<br>")}</div>`;
+            Engine.ensureSponsorState();
+            const esc = UTILS.escapeHtml;
+            const slotLine = (t) => { const sl = CONFIG.sponsorSlots[t]; const sp = Engine.getSponsor(t);
+                return sp ? `${sl.icon} ${esc(sp.brand || sp.name)}` : `<span style="color:#f97316">${sl.icon} ${sl.short.toLowerCase()} vrij</span>`; };
+            const c = Store.state.club;
+            const freeBoards = Engine.getBoardSlots() - c.boards.length;
+            sponsorHtml = `<div class="card" style="background:rgba(34,197,94,0.08); border-color:#22c55e; display:flex; gap:12px; align-items:center">
+                <div style="flex-shrink:0">${Engine.renderKit('front', { size: 64 })}</div>
+                <div style="font-size:13px; line-height:1.6">
+                    🏟️ <strong>${esc(Engine.getStadiumName())}</strong><br>
+                    ${['shirt', 'sleeve', 'back'].map(slotLine).join(' • ')}<br>
+                    📺 ${c.boards.length}/${Engine.getBoardSlots()} reclameborden${freeBoards > 0 ? ` <span class="muted">(${freeBoards} vrij)</span>` : ''}
+                    • <span class="muted">±${UTILS.fmtMoney(Engine.totalSponsorIncomePerWeek())}/wk</span>
+                </div>
+            </div>`;
         }
 
         const board = Store.state.board || { confidence: 80, objective: "Geen" };
@@ -300,47 +309,57 @@ export const Views = {
         return d;
     },
 
-    // Bouwt de kaart(en) voor één sponsorsoort ('shirt' of 'stadium'), gedeeld
-    // door de Sponsors-pagina zodat shirt- en stadionsponsor er identiek uitzien.
-    _sponsorSection(type, title, icon) {
-        const sponsorKey = type === 'stadium' ? 'stadiumSponsor' : 'shirtSponsor';
-        const offersKey = type === 'stadium' ? 'stadiumSponsorOffers' : 'shirtSponsorOffers';
-        const current = Store.state.club[sponsorKey];
-        const offers = Store.state.club[offersKey] || [];
-
-        let h = `<h3>${icon} ${title}</h3>`;
+    // Eén sponsorplek (borst, mouw, rug of stadionnaam): huidige sponsor of aanbiedingen
+    _sponsorSection(type) {
+        const slot = CONFIG.sponsorSlots[type];
+        const current = Engine.getSponsor(type);
+        const offers = Store.state.club[slot.offers] || [];
+        const esc = UTILS.escapeHtml;
+        let h = `<h3 style="margin-bottom:8px">${slot.icon} ${slot.label}</h3>`;
 
         if(current) {
-            const logo = UTILS.getClubBadge(current.name, 48);
-            h += `<div class="card" style="display:flex; align-items:center; gap:15px">
-                ${logo}
-                <div style="flex:1">
-                    <strong style="font-size:18px">${current.name}</strong><br>
+            const sat = current.satisfaction ?? 60;
+            const satCol = sat >= 65 ? '#22c55e' : sat >= 40 ? '#facc15' : '#ef4444';
+            const perf = current.contract === 'performance';
+            h += `<div class="card" style="display:flex; align-items:center; gap:12px">
+                ${UTILS.getClubBadge(current.brand || current.name, 44)}
+                <div style="flex:1; min-width:0">
+                    <strong style="font-size:16px">${esc(current.name)}</strong>
+                    <span class="badge" style="margin-left:6px">${Engine.tierLabel(current.tier)}</span><br>
                     <span style="color:var(--accent); font-weight:bold">${UTILS.fmtMoney(current.amount)}</span> / week
-                    <span class="muted"> • nog ${current.weeksLeft} weken</span>
+                    ${perf ? `<span class="muted" style="font-size:12px"> + ${UTILS.fmtMoney(current.winBonus)}/winst</span>` : ''}
+                    <span class="muted" style="font-size:12px"> • nog ${current.weeksLeft} wk • ${perf ? 'prestatiecontract' : 'vast contract'}</span>
+                    <div class="muted" style="font-size:11px; margin-top:4px">Tevredenheid ${sat}/100 ${sat >= 65 ? '— wil verlengen' : sat < 40 ? '— dreigt te vertrekken' : ''}</div>
+                    <div class="sat-bar"><div style="width:${sat}%; background:${satCol}"></div></div>
                 </div>
             </div>`;
         } else if(offers.length === 0) {
-            h += `<div class="card muted" style="text-align:center; padding:20px">Geen aanbiedingen momenteel.</div>`;
+            h += `<div class="card muted" style="text-align:center; padding:16px">Geen aanbiedingen. Volgende week komen er nieuwe.</div>`;
         } else {
+            const taken = Engine.takenCategories(type);
             offers.forEach(o => {
-                const negotiatedClass = o.negotiated ? "disabled" : "secondary";
-                const negAction = o.negotiated ? "" : `onclick="Engine.negotiateSponsor('${type}', '${o.id}', 'negotiate')"`;
-                const negText = o.negotiated ? "Onderhandeld" : "Onderhandel (+)";
-                const spLogo = UTILS.getClubBadge(o.name, 30);
-
-                h += `<div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px">
-                    <div style="display:flex; align-items:center; gap:10px">
-                        ${spLogo}
-                        <div>
-                            <strong>${o.name}</strong><br>
-                            <span style="font-size:18px; color:var(--accent); font-weight:bold">${UTILS.fmtMoney(o.amount)}</span> / week<br>
-                            <span class="muted">${o.duration} weken</span>
+                const terms = Engine.performanceTerms(o.amount);
+                const clash = o.category && taken.has(o.category);
+                const negBtn = (o.negotiated || type === 'boards') ? `<button class="secondary" disabled style="font-size:12px">Onderhandeld</button>`
+                    : `<button class="secondary" style="font-size:12px" onclick="Engine.negotiateSponsor('${type}', '${o.id}', 'negotiate')">Onderhandel (+)</button>`;
+                h += `<div class="card" style="${clash ? 'opacity:0.6' : ''}">
+                    <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px">
+                        ${UTILS.getClubBadge(o.brand || o.name, 30)}
+                        <div style="flex:1; min-width:0"><strong>${esc(o.name)}</strong>
+                            <span class="badge" style="margin-left:4px">${Engine.tierLabel(o.tier)}</span><br>
+                            <span class="muted" style="font-size:12px">${o.duration} weken • branche: ${esc(o.category || '-')}</span>
+                            ${clash ? `<br><span style="color:#ef4444; font-size:12px">🚫 Botst met een sponsor uit dezelfde branche</span>` : ''}
                         </div>
                     </div>
-                    <div style="display:flex; gap:5px">
-                        <button class="${negotiatedClass}" ${negAction} style="font-size:12px">${negText}</button>
-                        <button class="primary" onclick="Engine.negotiateSponsor('${type}', '${o.id}', 'accept')">Teken</button>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px">
+                        <button class="primary" ${clash ? 'disabled' : ''} onclick="Engine.negotiateSponsor('${type}', '${o.id}', 'accept')" style="font-size:12px; line-height:1.3">
+                            Vast<br><strong>${UTILS.fmtMoney(o.amount)}/wk</strong></button>
+                        <button class="secondary" ${clash ? 'disabled' : ''} onclick="Engine.negotiateSponsor('${type}', '${o.id}', 'accept_perf')" style="font-size:12px; line-height:1.3">
+                            Prestatie<br><strong>${UTILS.fmtMoney(terms.fixed)}/wk</strong> + ${UTILS.fmtMoney(terms.winBonus)}/winst</button>
+                    </div>
+                    <div style="margin-top:8px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap">
+                        <span class="muted" style="font-size:11px">Prestatie: ook ${UTILS.fmtMoney(terms.promoBonus)} bij promotie en ${UTILS.fmtMoney(terms.cupBonus)} bij bekerwinst</span>
+                        ${negBtn}
                     </div>
                 </div>`;
             });
@@ -350,24 +369,46 @@ export const Views = {
 
     Sponsors() {
         const d = document.createElement('div');
-        const f = Store.state.club.facilities;
-        const divFactor = 6 - Store.state.club.division;
-        const stadiumEstimate = Engine.getStadiumSponsorBase(divFactor, f.stadium);
+        const c = Store.state.club;
+        const f = c.facilities;
+        const esc = UTILS.escapeHtml;
+        Engine.ensureSponsorState();
 
-        let h = `<h2>Sponsors</h2><p class="muted" style="margin-bottom:20px">Twee onafhankelijke inkomstenbronnen: een shirtsponsor en een stadionsponsor (naamgevingsrechten). Je kunt onderhandelen voor een beter bedrag, maar pas op: ze kunnen weglopen!</p>`;
+        const weekly = Engine.totalSponsorIncomePerWeek();
+        const firstPlayer = [...Store.state.team].sort((a, b) => b.ovr - a.ovr)[0];
+        const surname = firstPlayer ? firstPlayer.name.split(' ').slice(-1)[0] : 'Speler';
 
-        h += this._sponsorSection('shirt', 'Shirtsponsor', '👕');
+        let h = `<h2>Sponsors</h2>
+        <div class="card">
+            <div class="kit-row">
+                <figure>${Engine.renderKit('front', { size: 130 })}<figcaption>Voorkant</figcaption></figure>
+                <figure>${Engine.renderKit('back', { size: 130, name: surname, number: 10 })}<figcaption>Achterkant</figcaption></figure>
+            </div>
+            <div style="text-align:center; margin-top:8px">🏟️ <strong>${esc(Engine.getStadiumName())}</strong></div>
+            <div class="muted" style="text-align:center; font-size:12px; margin-top:4px">Sponsorinkomsten: ±${UTILS.fmtMoney(weekly)} per week</div>
+        </div>
+        <p class="muted" style="font-size:12px">Kies per aanbod een <strong>vast</strong> contract (zekerheid) of een <strong>prestatiecontract</strong> (lager vast bedrag + bonussen bij winst, promotie en bekerwinst). Tevreden sponsors willen verlengen met opslag; twee merken uit dezelfde branche gaan niet samen.</p>`;
 
-        if(!Store.state.club.stadiumSponsor) {
-            h += `<div class="card" style="background:rgba(59,130,246,0.08); border-color:#3b82f6; font-size:12px">
-                🏟️ <strong>Tip:</strong> een groter stadion (zie Faciliteiten) maakt je aantrekkelijker voor stadionsponsors.
-                Bij je huidige stadionniveau (Lvl ${f.stadium}) is de indicatieve waarde ongeveer <strong>${UTILS.fmtMoney(stadiumEstimate)}</strong>/week.
-            </div>`;
+        ['shirt', 'sleeve', 'back', 'stadium'].forEach(t => { h += this._sponsorSection(t); });
+
+        // Reclameborden
+        const slots = Engine.getBoardSlots();
+        h += `<h3 style="margin-bottom:8px">📺 Reclameborden <span class="badge">${c.boards.length}/${slots}</span></h3>
+            <p class="muted" style="font-size:12px; margin-top:0">Betalen per thuiswedstrijd en zijn te zien op de lichtkrant tijdens je wedstrijden. Meer borden met een groter stadion${f.stadium < 7 ? ` (Lvl ${f.stadium + 1}: ${Engine.getBoardSlots(f.stadium + 1)} borden)` : ''}.</p>`;
+        if(c.boards.length > 0) {
+            h += `<div class="card">${c.boards.map(b => `<div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border)">
+                <span>📺 ${esc(b.name)}</span><span class="muted" style="font-size:12px">${UTILS.fmtMoney(b.amount)}/thuisduel • ${b.weeksLeft} wk</span></div>`).join('')}</div>`;
         }
-        h += this._sponsorSection('stadium', 'Stadionsponsor', '🏟️');
+        if(c.boards.length < slots && c.boardOffers.length > 0) {
+            h += `<div class="card">${c.boardOffers.map(o => `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid var(--border)">
+                <div><strong>${esc(o.name)}</strong><br><span class="muted" style="font-size:12px">${UTILS.fmtMoney(o.amount)} per thuiswedstrijd • ${o.duration} wk</span></div>
+                <button class="primary" style="font-size:12px" onclick="Engine.signBoard('${o.id}')">Verkoop bord</button></div>`).join('')}</div>`;
+        } else if(c.boards.length >= slots) {
+            h += `<div class="card muted" style="font-size:12px; text-align:center">Alle borden zijn verkocht. Upgrade je stadion voor meer ruimte.</div>`;
+        }
 
         d.innerHTML = h;
-        return d; 
+        return d;
     },
 
     Cup() {
@@ -702,6 +743,7 @@ export const Views = {
             impactRow('🎟️ Tickets per thuiswedstrijd', `+${UTILS.fmtMoney(ticketNow)}`, ticketNext !== null ? `+${UTILS.fmtMoney(ticketNext)}` : null),
             impactRow('💪 Thuisvoordeel (teamsterkte)', `+${bonusNow}`, bonusNext !== null ? `+${bonusNext}` : null),
             impactRow('🤝 Stadionsponsor-indicatie', `~${UTILS.fmtMoney(sponsorNow)}/wk`, sponsorNext !== null ? `~${UTILS.fmtMoney(sponsorNext)}/wk` : null),
+            impactRow('📺 Reclameborden', `${Engine.getBoardSlots(f.stadium)} × ${UTILS.fmtMoney(Engine.getBoardAmount(f.stadium))}`, nextStadium ? `${Engine.getBoardSlots(nextStadium)} × ${UTILS.fmtMoney(Engine.getBoardAmount(nextStadium))}` : null),
         ]);
 
         // --- TRAINING ---

@@ -64,6 +64,10 @@ export const UTILS = {
         </div>`;
     },
 
+    escapeHtml(s) {
+        return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    },
+
     // Eerlijke shuffle (Fisher-Yates), geeft een nieuwe array terug
     shuffle(arr) {
         const a = [...(arr || [])];

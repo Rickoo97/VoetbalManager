@@ -2,7 +2,8 @@ import { CONFIG } from './config.js';
 import { UTILS } from './utils.js';
 import { Store } from './store.js';
 import { UI } from './ui.js';
-import { CareerMethods } from './career.js'; 
+import { CareerMethods } from './career.js';
+import { SponsorMethods } from './sponsorship.js'; 
 
 export const Engine = {
     generateSquad(n) { 
@@ -856,7 +857,8 @@ createPlayer(posOverride, ageOverride) {
     // Basiswaarde voor stadionsponsor-aanbiedingen (gedeeld met de Faciliteiten-weergave
     // zodat de getoonde schatting altijd overeenkomt met de echte aanbiedingen)
     getStadiumSponsorBase(divFactor, stadiumLevel) {
-        return Math.round(12000 * divFactor * (1 + 0.5 * (stadiumLevel - 1)));
+        // +25% per stadionniveau (was +50%: een stadionupgrade verdiende zich dan in een paar weken terug)
+        return Math.round(12000 * divFactor * (1 + 0.25 * (stadiumLevel - 1)));
     },
 
     scoutYouth() {
@@ -1299,7 +1301,7 @@ playCupMatch() {
             score: res,
             events: matchData.events,
             note: matchData.note
-        }, { competition: `KNVB Beker — ${roundName}` });
+        }, { competition: `KNVB Beker — ${roundName}`, stadium: this.getStadiumName(), led: this.getLedNames(true) });
 
         // 6. Resultaat afhandelen
         const prizes = CONFIG.cupPrizes; // prijzengeld per gewonnen ronde
@@ -1318,6 +1320,9 @@ playCupMatch() {
                 c.inTournament = false;
                 const cs = this.ensureCareer().stats;
                 cs.cups++;
+                this.boostSponsorSatisfaction(10);
+                const cupSponsorBonus = this.paySponsorBonus('cup');
+                if(cupSponsorBonus > 0) UI.toast(`💶 Bekerbonus van je sponsors: ${UTILS.fmtMoney(cupSponsorBonus)}`);
                 if(Store.state.club.division >= 3) cs.cupWinFromDiv3++;
                 if(Store.state.manager) Store.state.manager.reputation = Math.min(100, (Store.state.manager.reputation || 50) + 5);
                 UI.alert("🏆🏆🏆 Bekerwinnaar!", `Je wint de KNVB Beker!<br><br>Bonus: <strong>${UTILS.fmtMoney(prize)}</strong> en +5 reputatie`);
@@ -1461,33 +1466,8 @@ processMatchday() {
         report.expenses = wages + maint;
         report.breakdown.push({txt:"Salarissen & Onderhoud", amt:-(wages+maint)});
 
-        // Shirtsponsor inkomsten
-        if(Store.state.club.shirtSponsor) {
-            const s = Store.state.club.shirtSponsor;
-            report.income += s.amount;
-            report.breakdown.push({txt:`Shirtsponsor (${s.name})`, amt:s.amount});
-            
-            s.weeksLeft--;
-            if(s.weeksLeft<=0) { 
-                Store.state.club.shirtSponsor=null; 
-                UI.toast("Shirtsponsor contract afgelopen"); 
-                this.generateShirtSponsorOffers(); 
-            }
-        }
-
-        // Stadionsponsor inkomsten
-        if(Store.state.club.stadiumSponsor) {
-            const s = Store.state.club.stadiumSponsor;
-            report.income += s.amount;
-            report.breakdown.push({txt:`Stadionsponsor (${s.name})`, amt:s.amount});
-
-            s.weeksLeft--;
-            if(s.weeksLeft<=0) {
-                Store.state.club.stadiumSponsor=null;
-                UI.toast("Stadionsponsor contract afgelopen");
-                this.generateStadiumSponsorOffers();
-            }
-        }
+        // Sponsors: hoofd-, mouw-, rug- en stadionsponsor + reclameborden (zie sponsorship.js)
+        this.processSponsorWeek(report);
         
         // Schuld: rente over het negatieve saldo
         if(Store.state.club.budget < 0) {
@@ -1515,6 +1495,9 @@ processMatchday() {
 
         // 6. Simuleer competities (Div 1 t/m 5) volgens het schema
         for(let div = 1; div <= 5; div++) this.simulateRound(div, report);
+
+        // 6b. Sponsors: tevredenheid en winstbonussen (prestatiecontracten)
+        this.processSponsorResults(report);
         
         // 7. Simuleer transfers: AI-clubs bieden op jouw spelers, AI-clubs handelen
         //    onderling (alleen tijdens de window), en de markt ververst
@@ -1562,7 +1545,12 @@ processMatchday() {
         // 11. LIVE WEDSTRIJD: speel jouw wedstrijd van deze ronde visueel af
         const myMatch = Store.state.results.find(r => r.isYou);
         if(myMatch) {
-            UI.showLiveMatch(myMatch, { competition: UTILS.getLeagueName(Store.state.club.division) });
+            const iAmHome = myMatch.home === Store.state.club.name;
+            UI.showLiveMatch(myMatch, {
+                competition: UTILS.getLeagueName(Store.state.club.division),
+                stadium: this.getStadiumName(iAmHome ? null : myMatch.home),
+                led: this.getLedNames(iAmHome)
+            });
         }
         UI.toast(`Ronde ${Store.state.game.day-1} voltooid.`);
     },
@@ -1765,10 +1753,7 @@ processMatchday() {
         Store.state.club.rivalId = null;
         Store.state.club.facilities = { stadium: 1, training: 1, medical: 1 };
         Store.state.club.tactic = "neutral";
-        Store.state.club.shirtSponsor = null;
-        Store.state.club.stadiumSponsor = null;
-        this.generateShirtSponsorOffers();
-        this.generateStadiumSponsorOffers();
+        this.resetSponsors(); // alle sponsorplekken en reclameborden opnieuw
 
         Store.state.transferList = [];
         Store.state.incomingOffers = [];
@@ -2346,7 +2331,13 @@ endSeason() {
         const oldDiv = lastHist ? lastHist.division : 5; 
         const newDiv = Store.state.club.division;
         
-        if(newDiv < oldDiv) { msg += "🎉 <strong>GEPROMOVEERD!</strong> Welkom in Divisie " + newDiv; this.ensureCareer().stats.promotions++; }
+        if(newDiv < oldDiv) {
+            msg += "🎉 <strong>GEPROMOVEERD!</strong> Welkom in Divisie " + newDiv;
+            this.ensureCareer().stats.promotions++;
+            this.boostSponsorSatisfaction(10);
+            const promoBonus = this.paySponsorBonus('promotion');
+            if(promoBonus > 0) msg += `<br>💶 Promotiebonus van je sponsors: <strong>${UTILS.fmtMoney(promoBonus)}</strong>`;
+        }
         else if(newDiv > oldDiv) msg += "😞 <strong>GEDEGRADEERD...</strong> Succes in Divisie " + newDiv;
         else msg += "Je blijft in Divisie " + newDiv;
 
@@ -2480,3 +2471,5 @@ endSeason() {
 
 // Bestuursdoelen, gebeurtenissen, derby's en mijlpalen (js/career.js)
 Object.assign(Engine, CareerMethods);
+// Sponsoring 2.0 (js/sponsorship.js) — vervangt de oude shirt/stadion-sponsorfuncties
+Object.assign(Engine, SponsorMethods);
