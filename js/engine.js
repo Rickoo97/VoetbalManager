@@ -45,7 +45,7 @@ export const Engine = {
 
     // Salaris: groeit sterk met de rating (ovr^3.2), zodat lonen de grootste kostenpost zijn.
     // Richtwaarden: ovr 50 ≈ €1.950/wk, ovr 65 ≈ €4.500/wk, ovr 80 ≈ €8.800/wk, ovr 90 ≈ €12.800/wk.
-    // Een gemiddelde selectie kost zo ±80-90% van de wekelijkse sponsor- en ticketinkomsten.
+    // Een startende Div 5-selectie kost ongeveer evenveel als beide sponsors + tickets opbrengen.
     calcWage(p) {
         const base = Math.pow(Math.max(1, p.ovr), CONFIG.economy.wageExponent) / CONFIG.economy.wageDivisor;
         return Math.round(base * (1 + (p.wageBonus || 0))); // wageBonus: opslag uit contractverlenging/eisen
@@ -1503,7 +1503,7 @@ processMatchday() {
             UI.alert("🔴 Rode cijfers!", `Je club staat <strong>${UTILS.fmtMoney(Store.state.club.budget)}</strong> in het rood.<br><br>
                 - Je betaalt elke week <strong>${Math.round(CONFIG.economy.debtInterestPerWeek*100)}% rente</strong> over de schuld.<br>
                 - Je hebt een <strong>transferverbod</strong>: je kunt geen spelers kopen.<br>
-                - Het bestuur verliest elke week vertrouwen.<br><br>
+                - Het bestuur verliest elke week vertrouwen (ook als je sportief op koers ligt).<br><br>
                 Verkoop spelers of verlaag de salariskosten.`);
         } else if(Store.state.club.budget >= 0 && Store.state.club.inDebt) {
             Store.state.club.inDebt = false;
@@ -1588,8 +1588,10 @@ processMatchday() {
             
         const myRank = table.findIndex(t => t.id === Store.state.club.id) + 1;
         
+        const inDebt = Store.state.club.budget < 0;
         if(myRank <= board.objectiveRank) {
-            board.confidence = Math.min(100, board.confidence + 2);
+            // Bij schulden geen extra vertrouwen, ook al lig je op koers
+            if(!inDebt) board.confidence = Math.min(100, board.confidence + 2);
         } else {
             // Hoe ver zit je eronder?
             const diff = myRank - board.objectiveRank;
@@ -1600,8 +1602,8 @@ processMatchday() {
         }
 
         // Rode cijfers? Het bestuur wordt onrustig.
-        if(Store.state.club.budget < 0) {
-            board.confidence = Math.max(0, board.confidence - 2);
+        if(inDebt) {
+            board.confidence = Math.max(0, board.confidence - 3);
             if(board.confidence > 0 && board.confidence < 30) {
                 UI.toast("⚠️ Het bestuur eist dat je de schulden wegwerkt!");
             }
@@ -1791,6 +1793,8 @@ processMatchday() {
         this.assignRival(true);
         const car = this.ensureCareer();
         if(!car.clubs.includes(target.name)) car.clubs.push(target.name);
+        // Een half seizoen bij een nieuwe club telt niet als 'ongeslagen seizoen'
+        if(Store.state.game.day > 1) car.seasonLosses = Math.max(1, car.seasonLosses);
         this.checkAchievements();
 
         Store.state.ui.viewDivision = targetDiv;

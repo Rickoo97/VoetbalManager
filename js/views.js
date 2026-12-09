@@ -95,6 +95,10 @@ export const Views = {
             pendingHtml = `<div class="card" style="background:rgba(251,191,36,0.1); border-color:#fbbf24">⏳ <strong>${pendingCount} lopende transfer(s)</strong><br><span style="font-size:13px">Worden officieel zodra ${Engine.nextWindowLabel()} begint.</span></div>`;
         }
         
+        // Waarschuwing: aflopende contracten (vertrekken aan het einde van het seizoen)
+        const expiring = Store.state.team.filter(p => p.contractYears <= 1 && !Engine.hasPendingSale(p.id));
+        const contractHtml = expiring.length > 0 && Store.state.game.day >= 10
+            ? `<div class="card" style="background:rgba(250,204,21,0.08); border-color:#facc15; font-size:13px">📝 <strong>${expiring.length} speler${expiring.length > 1 ? 's' : ''} met aflopend contract</strong> — ze vertrekken na dit seizoen als je niet verlengt: ${expiring.slice(0, 5).map(p => p.name).join(", ")}${expiring.length > 5 ? " …" : ""}</div>` : "";
         const shirtSp = Store.state.club.shirtSponsor;
         const stadiumSp = Store.state.club.stadiumSponsor;
         let sponsorHtml = "";
@@ -232,7 +236,7 @@ export const Views = {
             </div>`;
         }
 
-        d.innerHTML=`<h2>Overzicht</h2>${offersHtml}${pendingHtml}${sponsorHtml}${boardHtml}${statsGrid}${nextHtml}<div class="card"><h3>Laatste Resultaat</h3>${resHTML}</div>`;
+        d.innerHTML=`<h2>Overzicht</h2>${offersHtml}${pendingHtml}${sponsorHtml}${contractHtml}${boardHtml}${statsGrid}${nextHtml}<div class="card"><h3>Laatste Resultaat</h3>${resHTML}</div>`;
         return d;
     },
 

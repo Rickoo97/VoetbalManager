@@ -97,7 +97,18 @@ export const Store = {
                     if(p.potential === undefined) Engine.assignPotential(p);
                 };
                 
+                // Saves van vóór de nieuwe economie (3.13+) hebben nog geen carrière-object.
+                // Zij krijgen eenmalig een overgangsbudget, zodat de hogere salarissen
+                // niet direct een gat slaan.
+                const isLegacy = !parsed.career;
+                const oldWages = (this.state.team || []).reduce((s, p) => s + (p.wage || 0), 0);
                 if(this.state.team) this.state.team.forEach(upgradePlayer);
+                const newWages = (this.state.team || []).reduce((s, p) => s + (p.wage || 0), 0);
+                if(isLegacy && newWages > oldWages && this.state.team.length > 0) {
+                    const comp = Math.round((newWages - oldWages) * 15 / 1000) * 1000;
+                    this.state.club.budget += comp;
+                    this.state._migrationNotice = { comp, oldWages, newWages };
+                }
                 if(this.state.market) this.state.market.forEach(upgradePlayer);
                 if(this.state.youthAcademy) this.state.youthAcademy.forEach(upgradePlayer);
 

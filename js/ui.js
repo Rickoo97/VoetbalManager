@@ -13,6 +13,17 @@ export const UI = {
         // We luisteren op de body, zodat we alle dynamische knoppen ook vangen
         document.body.addEventListener('click', (e) => this.handleClicks(e));
         this.render();
+
+        // Eenmalige uitleg voor saves van vóór de nieuwe economie
+        const mig = Store.state._migrationNotice;
+        if(mig) {
+            delete Store.state._migrationNotice;
+            Store.save();
+            this.alert("📢 Grote update!", `Het spel heeft een nieuwe economie: salarissen hangen nu sterk af van de rating.<br><br>
+                Je salariskosten gaan van <strong>${UTILS.fmtMoney(mig.oldWages)}</strong> naar <strong>${UTILS.fmtMoney(mig.newWages)}</strong> per week.<br>
+                Als overgang krijg je eenmalig <strong>${UTILS.fmtMoney(mig.comp)}</strong> (15 weken verschil).<br><br>
+                Tip: teken beide sponsors en verkoop dure reservespelers. Bekijk ook Vorm & Moraal, de Jeugd, de Beker en je nieuwe Carrière-pagina!`);
+        }
     },
 
     handleClicks(e) {
