@@ -146,6 +146,7 @@ export const Views = {
         <div class="responsive-grid">
             <div class="card" style="margin:0; text-align:center"><div class="muted">Elftal Rating</div><div style="font-size:24px; font-weight:bold; color:#22c55e">${elevenRating}</div></div>
             <div class="card" style="margin:0; text-align:center"><div class="muted">Vorm</div>${formHtml}</div>
+            <div class="card" style="margin:0; text-align:center"><div class="muted">Moraal</div><div style="font-size:18px; font-weight:bold; margin-top:4px">${Engine.getMoraleLabel(Store.state.club.morale ?? 60)}</div><div class="muted" style="font-size:11px">${Engine.getMoraleBonus() >= 0 ? '+' : ''}${Engine.getMoraleBonus()} teamsterkte</div></div>
             <div class="card" style="margin:0; text-align:center"><div class="muted">Selectie</div><div style="font-size:24px; font-weight:bold">${Store.state.team.length}</div></div>
             <div class="card" style="margin:0; text-align:center"><div class="muted">Stadion</div><div style="font-size:24px; font-weight:bold">Lvl ${Store.state.club.facilities.stadium}</div></div>
         </div>`;
@@ -358,11 +359,20 @@ export const Views = {
             const oppBadge = UTILS.getClubBadge(h.opponent, 24);
             hist += `<div style="padding:10px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center">
                 <span><strong>${h.round}</strong> vs <span style="display:inline-flex; vertical-align:middle; margin:0 5px">${oppBadge}</span> ${h.opponent}</span>
-                <span style="font-weight:bold; color:${h.win?'#22c55e':'#ef4444'}">${h.score[0]} - ${h.score[1]}</span>
+                <span style="font-weight:bold; color:${h.win?'#22c55e':'#ef4444'}">${h.score[0]} - ${h.score[1]}${h.shootout ? ` <span class="muted" style="font-size:11px">(${h.shootout[0]}-${h.shootout[1]} n.s.)</span>` : ''}</span>
             </div>`; 
         });
-        let status = c.inTournament ? `<div style="padding:20px; text-align:center; background:rgba(34,197,94,0.1); border-radius:8px; margin-bottom:20px"><h2 style="margin:0">Je zit nog in de race!</h2><p>Volgende ronde rond speeldag ${c.nextRound}</p></div>` : `<div style="padding:20px; text-align:center; background:rgba(239,68,68,0.1); border-radius:8px; margin-bottom:20px"><h2 style="margin:0">Helaas, uitgeschakeld.</h2></div>`;
-        d.innerHTML = `<h2>KNVB Beker</h2>${status}<div class="card"><h3>Geschiedenis</h3>${hist}</div>`;
+        const last = c.history[c.history.length - 1];
+        const wonCup = last && last.round === "FINALE" && last.win;
+        const P = CONFIG.cupPrizes;
+        const prizeInfo = `<div class="card"><h3>Premies</h3><div class="muted" style="font-size:13px; line-height:1.7">
+            1/8 finale gewonnen: <strong>${UTILS.fmtMoney(P.rounds[0])}</strong><br>
+            Kwartfinale gewonnen: <strong>${UTILS.fmtMoney(P.rounds[1])}</strong><br>
+            Halve finale gewonnen: <strong>${UTILS.fmtMoney(P.rounds[2])}</strong><br>
+            Finale: winnaar <strong>${UTILS.fmtMoney(P.rounds[3])}</strong> (+5 reputatie), verliezer <strong>${UTILS.fmtMoney(P.runnerUp)}</strong><br>
+            Tegenstanders komen uit je eigen divisie of één hoger/lager en worden elke ronde sterker.</div></div>`;
+        let status = wonCup ? `<div style="padding:20px; text-align:center; background:rgba(234,179,8,0.15); border-radius:8px; margin-bottom:20px"><h2 style="margin:0">🏆 Bekerwinnaar!</h2></div>` : c.inTournament ? `<div style="padding:20px; text-align:center; background:rgba(34,197,94,0.1); border-radius:8px; margin-bottom:20px"><h2 style="margin:0">Je zit nog in de race!</h2><p>Volgende ronde rond speeldag ${c.nextRound}</p></div>` : `<div style="padding:20px; text-align:center; background:rgba(239,68,68,0.1); border-radius:8px; margin-bottom:20px"><h2 style="margin:0">Helaas, uitgeschakeld.</h2></div>`;
+        d.innerHTML = `<h2>KNVB Beker</h2>${status}<div class="card"><h3>Geschiedenis</h3>${hist}</div>${prizeInfo}`;
         return d;
     },
 
@@ -407,7 +417,7 @@ export const Views = {
                 <td>
                     <div class="club-row">
                         ${face}
-                        <div><strong>${p.flag || ''} ${p.name}</strong>${potentialTag}<br><span class="muted">${p.age} jr • ${UTILS.fmtMoney(p.wage)}/wk</span></div>
+                        <div><strong>${p.flag || ''} ${p.name}</strong>${potentialTag}${UTILS.formArrow(p.form)}<br><span class="muted">${p.age} jr • ${UTILS.fmtMoney(p.wage)}/wk</span></div>
                     </div>
                 </td>
                 <td style="${c};font-weight:bold">${p.ovr}</td>
@@ -512,30 +522,34 @@ export const Views = {
         let listHtml = "";
         if(Store.state.youthAcademy.length === 0) { listHtml = `<p class="muted">Geen talenten. Stuur de scout op pad!</p>`; } 
         else {
-            listHtml = `<table><thead><tr><th>Pos</th><th>Naam</th><th>OVR</th><th>Potentie</th><th>Actie</th></tr></thead><tbody>`;
+            listHtml = `<table><thead><tr><th>Pos</th><th>Naam / scout</th><th>OVR</th><th>Actie</th></tr></thead><tbody>`;
             Store.state.youthAcademy.forEach(p => { 
                 const face = UTILS.getPlayerFace(p.id);
-                const gap = (p.potential || p.ovr) - p.ovr;
-                let potHtml = `<span class="muted">-</span>`;
-                if(gap >= 15) potHtml = `<span style="color:#22c55e; font-weight:bold">🌟🌟🌟 Toptalent</span>`;
-                else if(gap >= 8) potHtml = `<span style="color:#22c55e">🌟🌟 Veelbelovend</span>`;
-                else if(gap >= 3) potHtml = `<span style="color:#facc15">🌟 Beperkt</span>`;
+                // Scoutingoordeel (A-D) i.p.v. het exacte potentieel: de scout kan zich vergissen
+                let potHtml;
+                if(p.scoutGrade) {
+                    const col = { A: '#22c55e', B: '#22c55e', C: '#facc15', D: 'var(--text-muted)' }[p.scoutGrade];
+                    potHtml = `<span style="color:${col}; font-weight:bold">${Engine.scoutGradeLabel(p.scoutGrade)}</span>`;
+                } else {
+                    const gap = (p.potential || p.ovr) - p.ovr;
+                    potHtml = gap >= 15 ? `<span style="color:#22c55e; font-weight:bold">🌟🌟🌟 Toptalent</span>` : gap >= 8 ? `<span style="color:#22c55e">🌟🌟 Veelbelovend</span>` : gap >= 3 ? `<span style="color:#facc15">🌟 Beperkt</span>` : `<span class="muted">-</span>`;
+                }
+                if(p.age >= 19) potHtml += `<br><span style="color:#f97316; font-size:11px">⏳ Laatste jaar</span>`;
                 listHtml += `<tr>
                     <td>${p.pos}</td>
                     <td>
                         <div class="club-row">
                             ${face}
-                            <strong>${p.flag || ''} ${p.name}</strong> (${p.age} jr)
+                            <div><strong>${p.flag || ''} ${p.name}</strong> (${p.age} jr)<br><span style="font-size:12px">${potHtml}</span></div>
                         </div>
                     </td>
                     <td>${p.ovr}</td>
-                    <td>${potHtml}</td>
                     <td><button class="primary btn-sign" data-id="${p.id}">Contract (€ 5.000)</button></td>
                 </tr>`; 
             });
             listHtml += `</tbody></table>`;
         }
-        d.innerHTML = `<h2>Jeugdopleiding</h2><div class="card" style="display:flex; justify-content:space-between; align-items:center"><div><h3>Hoofd Scout</h3><div class="muted">Kost per sessie: <strong>€ 25.000</strong></div></div><button class="primary" id="btn-scout">🔎 Scout Talent</button></div><h3>Gescout Talent</h3><div class="card">${listHtml}</div>`;
+        d.innerHTML = `<h2>Jeugdopleiding</h2><div class="card" style="display:flex; justify-content:space-between; align-items:center"><div><h3>Hoofd Scout</h3><div class="muted">Kost per sessie: <strong>€ 25.000</strong></div><div class="muted" style="font-size:12px; margin-top:4px">Talenten groeien elk seizoen (sneller met een beter trainingscomplex). Op 20 jaar vertrekken ze als je ze niet doorschuift.</div></div><button class="primary" id="btn-scout">🔎 Scout Talent</button></div><h3>Gescout Talent</h3><div class="card">${listHtml}</div>`;
         return d;
     },
 
