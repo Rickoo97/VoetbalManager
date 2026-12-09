@@ -38,9 +38,11 @@ export const Engine = {
         p.wage = this.calcWage(p);
     },
 
-    // Salaris: schaalt met waarde én rating, zodat lonen echt drukken op het budget
+    // Salaris: groeit sterk met de rating (ovr^3.2), zodat lonen de grootste kostenpost zijn.
+    // Richtwaarden: ovr 50 ≈ €2.150/wk, ovr 65 ≈ €5.100/wk, ovr 80 ≈ €10.100/wk, ovr 90 ≈ €14.900/wk.
+    // Een gemiddelde selectie kost zo ±80-90% van de wekelijkse sponsor- en ticketinkomsten.
     calcWage(p) {
-        return Math.round(p.value / 150 + p.ovr * 5);
+        return Math.round(Math.pow(Math.max(1, p.ovr), CONFIG.economy.wageExponent) / CONFIG.economy.wageDivisor);
     },
 
     isYouthTeam(name) {
@@ -442,6 +444,28 @@ createPlayer(posOverride, ageOverride) {
     },
 
     // --- TACTIEK SYSTEEM (Rock-Paper-Scissors) ---
+    // Geef elke AI-club een vaste speelstijl voor het seizoen. Sterke clubs spelen
+    // vaker aanvallend, zwakke clubs vaker verdedigend. Zo kun je je tactiek
+    // afstemmen op de tegenstander (zichtbaar bij 'Volgende wedstrijd').
+    assignAIStyles(onlyMissing = false) {
+        for(let d = 1; d <= 5; d++) {
+            const teams = Store.state.competitions[d];
+            if(!teams) continue;
+            const sorted = [...teams].sort((a, b) => b.strength - a.strength);
+            sorted.forEach((t, i) => {
+                if(t.id === Store.state.club.id) return;
+                if(onlyMissing && t.style) return;
+                const pct = i / Math.max(1, sorted.length - 1);
+                let style;
+                if(Math.random() < 0.3) style = UTILS.choice(['neutral', 'attack', 'defense']);
+                else if(pct < 0.3) style = 'attack';
+                else if(pct > 0.7) style = 'defense';
+                else style = 'neutral';
+                t.style = style;
+            });
+        }
+    },
+
     getTacticBonus(myTac, oppTac) {
         // AI kiest willekeurige tactiek als hij niet gedefinieerd is
         if(!oppTac) oppTac = UTILS.choice(['neutral', 'attack', 'defense']);
@@ -818,6 +842,9 @@ createPlayer(posOverride, ageOverride) {
 
 placeBid(id) {
         const p = Store.state.market.find(x=>x.id===id); if(!p) return;
+        if(Store.state.club.budget < 0) {
+            return UI.alert("⛔ Transferverbod", "Je club staat in de rode cijfers. Zolang je schulden hebt, mag je geen spelers kopen.");
+        }
         const myDiv = Store.state.club.division; // Jouw divisie (bijv. 5)
 
         // --- AMBITIE & REALISME CHECK ---
@@ -1330,8 +1357,28 @@ processMatchday() {
             }
         }
         
+        // Schuld: rente over het negatieve saldo
+        if(Store.state.club.budget < 0) {
+            const interest = Math.round(-Store.state.club.budget * CONFIG.economy.debtInterestPerWeek);
+            report.expenses += interest;
+            report.breakdown.push({txt:"Rente op schuld", amt:-interest});
+        }
+
         // Budget updaten
         Store.state.club.budget += (report.income - report.expenses);
+
+        // Waarschuw één keer wanneer de club in de rode cijfers belandt
+        if(Store.state.club.budget < 0 && !Store.state.club.inDebt) {
+            Store.state.club.inDebt = true;
+            UI.alert("🔴 Rode cijfers!", `Je club staat <strong>${UTILS.fmtMoney(Store.state.club.budget)}</strong> in het rood.<br><br>
+                - Je betaalt elke week <strong>${Math.round(CONFIG.economy.debtInterestPerWeek*100)}% rente</strong> over de schuld.<br>
+                - Je hebt een <strong>transferverbod</strong>: je kunt geen spelers kopen.<br>
+                - Het bestuur verliest elke week vertrouwen.<br><br>
+                Verkoop spelers of verlaag de salariskosten.`);
+        } else if(Store.state.club.budget >= 0 && Store.state.club.inDebt) {
+            Store.state.club.inDebt = false;
+            UI.toast("✅ Schulden afgelost — transferverbod opgeheven");
+        }
 
         // 6. Simuleer competities (Div 1 t/m 5) volgens het schema
         for(let div = 1; div <= 5; div++) this.simulateRound(div, report);
@@ -1361,6 +1408,14 @@ processMatchday() {
         Store.state.finance.lastWeek = { ...report, profit: report.income - report.expenses };
         
         if(Store.state.training) Store.state.training.done = false;
+        // Trainingsvermoeidheid aftellen; vermoeide spelers vallen uit de trainingsselectie
+        Store.state.team.forEach(p => { if(p.trainCooldown > 0) p.trainCooldown--; });
+        if(Store.state.training && Store.state.training.selected) {
+            Store.state.training.selected = Store.state.training.selected.filter(id => {
+                const p = Store.state.team.find(x => x.id === id);
+                return p && !(p.trainCooldown > 0);
+            });
+        }
 
         this.updateBoardConfidence(); // Vertrouwen bijwerken na alle wedstrijden
         Store.state.game.day++; 
@@ -1572,6 +1627,7 @@ processMatchday() {
         Store.state.club.name = target.name;
         Store.state.club.division = targetDiv;
         Store.state.club.budget = this.jobStartBudget(targetDiv);
+        Store.state.club.inDebt = false;
         Store.state.club.facilities = { stadium: 1, training: 1, medical: 1 };
         Store.state.club.tactic = "neutral";
         Store.state.club.shirtSponsor = null;
@@ -1784,6 +1840,9 @@ generateNews() {
 
         const player = Store.state.team.find(p => p.id === id);
         if(player && player.injuredWeeks > 0) return UI.toast("Geblesseerde spelers kunnen niet trainen!");
+        if(player && player.trainCooldown > 0 && !Store.state.training.selected.includes(id)) {
+            return UI.toast(`${player.name} is nog moe van de vorige training. Volgende week weer!`);
+        }
 
         const sel = Store.state.training.selected;
         if(sel.includes(id)) {
@@ -1809,10 +1868,24 @@ generateNews() {
         t.selected.forEach(pid => {
             const p = Store.state.team.find(x => x.id === pid);
             if(p) {
+                if(p.potential === undefined) this.assignPotential(p);
+                // Na een training is een speler een week moe (kan pas over 2 speelrondes weer)
+                p.trainCooldown = 2;
+
                 const { min, max } = this.getTrainingGrowthRange(lvl);
-                const growth = Math.floor(Math.random() * (max - min + 1)) + min;
-                
-                if(growth > 0) {
+                let growth = 0;
+                // Elk groeipunt is een kans die afneemt met de leeftijd
+                const ageFactor = p.age <= 21 ? 0.7 : p.age <= 25 ? 0.5 : p.age <= 29 ? 0.3 : 0.15;
+                const rolls = Math.floor(Math.random() * (max - min + 1)) + min;
+                for(let i = 0; i < rolls; i++) if(Math.random() < ageFactor) growth++;
+                // Nooit boven het (verborgen) potentieel uit
+                const room = Math.max(0, p.potential - p.ovr);
+                if(room <= 8) growth = Math.min(growth, 1); // de laatste stappen naar het plafond gaan moeizaam
+                growth = Math.min(growth, room);
+
+                if(room === 0) {
+                    report.push(`${p.name} (+0, zit aan zijn plafond)`);
+                } else if(growth > 0) {
                     // Update stats
                     p.att = Math.min(99, p.att + growth);
                     p.def = Math.min(99, p.def + growth);
@@ -1854,14 +1927,15 @@ generateNews() {
         // --- TACTIEK: steen-papier-schaar tegen een random AI tactiek ---
         let note = "";
         let myTacConfig = null;
+        let counter = 0;
         if(playerInvolved) {
             const myTac = Store.state.club.tactic;
             myTacConfig = CONFIG.tactics[myTac];
-            const aiTac = UTILS.choice(Object.keys(CONFIG.tactics));
+            const opp = isPlayerHome ? a : h;
+            const aiTac = opp.style || UTILS.choice(Object.keys(CONFIG.tactics));
             const bonus = this.getTacticBonus(myTac, aiTac);
-            
-            if(isPlayerHome) hStr = hStr * (1 + bonus / 100);
-            else aStr = aStr * (1 + bonus / 100);
+            // Counter: jij krijgt meer kansen en de tegenstander minder (of andersom)
+            counter = bonus > 0 ? 1 : bonus < 0 ? -1 : 0;
 
             if(bonus > 0) note = `✅ Tactische meesterzet! Jouw ${myTacConfig.name} counterde ${CONFIG.tactics[aiTac].name}.`;
             else if(bonus < 0) note = `❌ Tactisch overklast: de tegenstander speelde ${CONFIG.tactics[aiTac].name}.`;
@@ -1895,8 +1969,17 @@ generateNews() {
 
             // 1. KANS OP GOAL
             const diff = currH - currA;
-            let hChance = 0.12 + (diff / 500);
-            let aChance = 0.12 - (diff / 500);
+            let hChance = 0.12 + (diff / 350);
+            let aChance = 0.12 - (diff / 350);
+
+            // Tactische counter: +2,5% eigen kans en -1,5% kans tegen per blok (of andersom)
+            if(counter !== 0) {
+                const mine = 0.025 * counter, theirs = -0.015 * counter;
+                if(isPlayerHome) { hChance += mine; aChance += theirs; }
+                else { aChance += mine; hChance += theirs; }
+            }
+            hChance = Math.max(0.02, hChance);
+            aChance = Math.max(0.02, aChance);
 
             // Tactiek: aanvallend = meer eigen kansen, verdedigend = minder kansen tegen
             if(isPlayerHome) { hChance += myAtt / 300; aChance -= myDef / 300; }
@@ -2190,6 +2273,7 @@ endSeason() {
         
         // 5. Nieuw schema voor alle (herschikte) divisies
         this.generateAllSchedules();
+        this.assignAIStyles(); // nieuwe speelstijlen voor het nieuwe seizoen
         
         // 6. Update UI en Save
         Store.state.ui.viewDivision = Store.state.club.division;

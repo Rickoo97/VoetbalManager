@@ -157,6 +157,16 @@ export const Views = {
             const oppBadge = UTILS.getClubBadge(next.opponent.name, 36);
             const locTxt = next.isHome ? "🏟️ Thuis" : "🚌 Uit";
             const tacName = CONFIG.tactics[Store.state.club.tactic].name;
+            // Scoutingrapport: speelstijl van de tegenstander + of jouw tactiek die counterde
+            let oppStyleHtml = "";
+            const oppStyle = next.opponent.style;
+            if(oppStyle && CONFIG.tactics[oppStyle]) {
+                const b = Engine.getTacticBonus(Store.state.club.tactic, oppStyle);
+                const verdict = b > 0 ? `<span style="color:#22c55e">✅ Jouw tactiek is hier sterk tegen</span>`
+                              : b < 0 ? `<span style="color:#ef4444">❌ Jouw tactiek is hier zwak tegen</span>`
+                              : `<span>⚖️ Gelijkwaardig</span>`;
+                oppStyleHtml = `<div style="font-size:12px; margin-top:4px">🔎 Tegenstander speelt <strong>${CONFIG.tactics[oppStyle].name}</strong> • ${verdict}</div>`;
+            }
             nextHtml = `
             <div class="card">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px">
@@ -166,6 +176,7 @@ export const Views = {
                             ${oppBadge} ${next.opponent.name}
                         </div>
                         <div class="muted" style="font-size:12px; margin-top:4px">${locTxt} • Jouw tactiek: ${tacName}</div>
+                        ${oppStyleHtml}
                     </div>
                     <button class="secondary" data-nav-tab="fixtures" style="font-size:12px">📅 Programma</button>
                 </div>
@@ -228,7 +239,7 @@ export const Views = {
             if(facLvl >= 4) maxSlots = 4;
             const btnClass = count > 0 ? "primary" : "secondary";
             statusHtml = `<div class="card" style="display:flex; justify-content:space-between; align-items:center">
-                <div><strong>Geselecteerd: ${count} / ${maxSlots}</strong><br><small class="muted">Hoger facility level = meer groei.</small></div>
+                <div><strong>Geselecteerd: ${count} / ${maxSlots}</strong><br><small class="muted">Hoger level = meer groei. Spelers groeien niet boven hun potentieel en zijn na een training een week moe.</small></div>
                 <button class="${btnClass}" onclick="Engine.executeTraining()">Start Training</button>
             </div>`;
         }
@@ -239,14 +250,16 @@ export const Views = {
         Store.state.team.forEach(p => {
             const isSel = t.selected.includes(p.id);
             const injured = p.injuredWeeks > 0;
-            const check = injured ? "🚑" : (isSel ? "✅" : "⬜");
+            const tired = !isSel && p.trainCooldown > 0;
+            const check = injured ? "🚑" : (tired ? "😮‍💨" : (isSel ? "✅" : "⬜"));
             let rowStyle = isSel ? "background:rgba(34,197,94,0.1)" : "";
-            if(injured) rowStyle = "opacity:0.5";
+            if(injured || tired) rowStyle = "opacity:0.5";
             const face = UTILS.getPlayerFace(p.id); // VISUAL
             
-            let pot = "⭐⭐⭐";
-            if(p.age > 24) pot = "⭐⭐";
-            if(p.age > 29) pot = "⭐";
+            // Groeiruimte tot het potentieel (training stopt bij het plafond)
+            const room = (p.potential !== undefined ? p.potential : p.ovr) - p.ovr;
+            let pot = room >= 10 ? "⭐⭐⭐" : room >= 4 ? "⭐⭐" : room > 0 ? "⭐" : `<span class="muted">Plafond</span>`;
+            if(tired) pot += ` <span class="muted" style="font-size:11px">(moe)</span>`;
 
             listHtml += `<tr style="${rowStyle}; cursor:pointer" onclick="Engine.toggleTrainingSelect('${p.id}')">
                 <td>${check}</td>
@@ -528,7 +541,12 @@ export const Views = {
 
     Tactics() {
         const d=document.createElement('div');
-        let h=`<h2>Tactiek & Opstelling</h2><div class="card" style="display:grid;gap:10px;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr))">`;
+        let h=`<h2>Tactiek & Opstelling</h2>`;
+        const nextM = Engine.getMyNextMatch();
+        if(nextM && nextM.opponent.style && CONFIG.tactics[nextM.opponent.style]) {
+            h += `<div class="card" style="font-size:13px">🔎 Volgende tegenstander <strong>${nextM.opponent.name}</strong> speelt <strong>${CONFIG.tactics[nextM.opponent.style].name}</strong>.</div>`;
+        }
+        h += `<div class="card" style="display:grid;gap:10px;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr))">`;
         for(let k in CONFIG.tactics) {
             let t = CONFIG.tactics[k];
             let active = Store.state.club.tactic === k ? "border:2px solid #22c55e;background:rgba(34,197,94,0.1)" : "border:1px solid var(--border)";
