@@ -166,6 +166,9 @@ export const Store = {
                     Engine.generateAllSchedules();
                 }
 
+                // 4a. Speelstijlen van AI-clubs (nieuw in 3.13)
+                if(hasComps) Engine.assignAIStyles(true);
+
                 // 4b. Opstelling: genereer automatisch als die nog niet bestaat
                 if(this.state.team && this.state.team.length > 0 && !this.state.lineup) {
                     Engine.autoPickLineup();
@@ -226,6 +229,7 @@ export const Store = {
         Engine.generateAISquads();
         this.state.market = Engine.refreshMarket(15);
         Engine.generateAllSchedules();
+        Engine.assignAIStyles();
         Engine.autoPickLineup();
         Engine.generateShirtSponsorOffers();
         Engine.generateStadiumSponsorOffers();

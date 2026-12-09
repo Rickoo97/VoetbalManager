@@ -1,5 +1,5 @@
 export const CONFIG = {
-    version: "3.12.1", 
+    version: "3.13.0", 
     gameTitle: "Online Voetbal Manager",
     startBudget: 150000,
     currency: "€",
@@ -9,6 +9,13 @@ export const CONFIG = {
     // Div 5 winnaar (18 teams): 14.000 * 18 = € 252.000
     // Div 1 winnaar (18 teams): 110.000 * 18 = € 1.980.000
     prizePerPlace: { 1: 110000, 2: 70000, 3: 40000, 4: 22000, 5: 14000 },
+
+    // Economie
+    economy: {
+        wageExponent: 3.2,          // salaris = ovr^wageExponent / wageDivisor (per week)
+        wageDivisor: 125,
+        debtInterestPerWeek: 0.01,  // 1% rente per week over een negatief saldo
+    },
 
     costs: {
         stadium: [0, 100000, 250000, 500000, 1000000, 2500000, 5000000, 10000000],
@@ -27,7 +34,7 @@ export const CONFIG = {
         },
         attack: { 
             name: "Aanvallend (4-3-3)", 
-            desc: "Vol op de aanval. Sterk tegen 5-3-2, zwak tegen 4-4-2.",
+            desc: "Vol op de aanval: meer kansen voor én tegen. Sterk tegen 5-3-2, zwak tegen 4-4-2.",
             strongAgainst: "defense",
             weakAgainst: "neutral",
             attBonus: 5, defBonus: -5,
@@ -35,7 +42,7 @@ export const CONFIG = {
         },
         defense: { 
             name: "Verdedigend (5-3-2)", 
-            desc: "De bus parkeren. Sterk tegen 4-4-2, zwak tegen 4-3-3.",
+            desc: "De bus parkeren: minder doelpunten aan beide kanten, handig als underdog. Sterk tegen 4-4-2, zwak tegen 4-3-3.",
             strongAgainst: "neutral",
             weakAgainst: "attack",
             attBonus: -5, defBonus: 5,
