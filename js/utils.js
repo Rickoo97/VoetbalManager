@@ -64,6 +64,16 @@ export const UTILS = {
         </div>`;
     },
 
+    // Eerlijke shuffle (Fisher-Yates), geeft een nieuwe array terug
+    shuffle(arr) {
+        const a = [...(arr || [])];
+        for(let i = a.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+    },
+
     // Vormpijl achter een spelersnaam (vorm -3 t/m +3)
     formArrow(form) {
         const f = form || 0;
