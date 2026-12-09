@@ -46,9 +46,19 @@ export const Store = {
         if (saved) {
             try {
                 const parsed = JSON.parse(saved);
-                
+                // Kopie van de standaardwaarden VOOR het mergen, zodat oude saves
+                // ontbrekende velden (bijv. facilities.medical, tactic) terugkrijgen.
+                const defaults = JSON.parse(JSON.stringify(this.state));
+
                 // 1. Merge de basis state
                 this.state = { ...this.state, ...parsed };
+                // Geneste objecten aanvullen met standaardwaarden (anders vallen
+                // nieuwe velden weg en kan bijv. het budget NaN worden)
+                ['club', 'board', 'manager', 'ui', 'finance', 'game'].forEach(key => {
+                    if(parsed[key] && typeof parsed[key] === 'object') {
+                        this.state[key] = { ...defaults[key], ...parsed[key] };
+                    }
+                });
 
                 // Zorg dat nieuwe state-onderdelen bestaan in oude saves
                 if(!this.state.training) this.state.training = { selected: [], done: false };
@@ -120,11 +130,10 @@ export const Store = {
                 
                 // 2. Merge complexe objecten apart (zodat nieuwe features niet overschreven worden)
                 if(parsed.club) {
-                    this.state.club = { ...this.state.club, ...parsed.club };
                     // Zorg dat facilities behouden blijven, maar nieuwe facilities ook werken
-                    if(parsed.club.facilities) {
-                        this.state.club.facilities = { ...this.state.club.facilities, ...parsed.club.facilities };
-                    }
+                    this.state.club.facilities = { ...defaults.club.facilities, ...(parsed.club.facilities || {}) };
+                    // Clubnaam opschonen: wordt in HTML gebruikt (ook bij geïmporteerde saves)
+                    this.state.club.name = String(this.state.club.name || "Mijn Club FC").replace(/[<>&"']/g, "").slice(0, 30) || "Mijn Club FC";
                 }
 
                 // 2b. Sponsors: oude saves hadden één 'sponsor'/'sponsorOffers' (shirt).

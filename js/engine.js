@@ -1340,7 +1340,11 @@ processMatchday() {
         //    onderling (alleen tijdens de window), en de markt ververst
         this.simulateTransfers();
         this.simulateAITransfers();
-        Store.state.market.splice(0, 3); 
+        // Haal 3 willekeurige spelers weg (niet de top-3: de markt is gesorteerd
+        // op OVR, dus splice(0,3) gooide elke week de beste spelers eruit)
+        for(let i = 0; i < 3 && Store.state.market.length > 0; i++) {
+            Store.state.market.splice(Math.floor(Math.random() * Store.state.market.length), 1);
+        }
         Store.state.market.push(...this.refreshMarket(3)); 
         Store.state.market.sort((a,b)=>b.ovr-a.ovr);
         
@@ -1581,6 +1585,18 @@ processMatchday() {
         Store.state.pendingSales = [];
         Store.state.youthAcademy = [];
         Store.state.training = { selected: [], done: false };
+        // Uitslagen van je vorige club horen niet bij de nieuwe (schema/vorm klopte anders niet)
+        Store.state.seasonResults = [];
+
+        // Beker: je neemt de bekerstatus van je oude club niet mee. De nieuwe club (Div 1-3)
+        // doet alleen mee als de eerste bekerronde (speeldag 5) nog niet gespeeld is.
+        const canJoinCup = targetDiv <= 3 && Store.state.game.day <= 5;
+        Store.state.cup = {
+            active: targetDiv <= 3,
+            inTournament: canJoinCup,
+            nextRound: canJoinCup ? 5 : 0,
+            history: []
+        };
 
         Store.state.board.confidence = 80;
         this.determineObjective();
@@ -2131,7 +2147,8 @@ endSeason() {
             p.age++;
             p.injuredWeeks = 0;
             p.suspended = 0;
-            if(Math.random() < this.retirementChance(p.age)) {
+            // Al verkochte spelers (wachten op de window) stoppen niet: anders gaat het transferbedrag verloren
+            if(!this.hasPendingSale(p.id) && Math.random() < this.retirementChance(p.age)) {
                 retiring.push(p);
                 return;
             }
@@ -2155,7 +2172,11 @@ endSeason() {
         }
 
         // 4b. CONTRACTEN: elk seizoen telt af; spelers zonder contract vertrekken
-        Store.state.team.forEach(p => p.contractYears--);
+        //     Al verkochte spelers blijven tot de window opengaat, zodat de koper ze krijgt en jij het geld.
+        Store.state.team.forEach(p => {
+            p.contractYears--;
+            if(p.contractYears <= 0 && this.hasPendingSale(p.id)) p.contractYears = 1;
+        });
         const leaving = Store.state.team.filter(p => p.contractYears <= 0);
         if(leaving.length > 0) {
             const leavingIds = leaving.map(p => p.id);

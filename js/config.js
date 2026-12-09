@@ -1,5 +1,5 @@
 export const CONFIG = {
-    version: "3.12.0", 
+    version: "3.12.1", 
     gameTitle: "Online Voetbal Manager",
     startBudget: 150000,
     currency: "€",

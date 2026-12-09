@@ -19,8 +19,12 @@ export const UI = {
         const t = e.target;
 
         // --- GLOBAL BUTTONS (ID Check met closest voor veiligheid) ---
-        if(t.closest('#btn-continue')) { 
-            if(Store.state.ui.currentTab !== 'welcome') Engine.processMatchday(); 
+        if(t.closest('#btn-continue')) {
+            // Focus loslaten: anders start Enter/spatie (bijv. om een melding te sluiten)
+            // nóg een speelronde. En niet doorspelen zolang er meldingen open staan.
+            t.closest('#btn-continue').blur();
+            if(this.modalOpen || this.modalQueue.length > 0) return;
+            if(Store.state.ui.currentTab !== 'welcome') Engine.processMatchday();
             return;
         }
         if(t.closest('#btn-save')) { Store.save(true); return; }
