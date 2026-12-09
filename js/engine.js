@@ -294,12 +294,62 @@ createPlayer(posOverride, ageOverride) {
     // Buiten positie spelen kost rating; een veldspeler op keeper is een ramp.
     effectiveOvr(p, slotGroup) {
         const pGroup = this.getPosGroup(p.pos);
-        if(pGroup === slotGroup) return p.ovr;
-        if(slotGroup === "GK" || pGroup === "GK") return Math.round(p.ovr * 0.5);
+        const base = p.ovr + (p.form || 0); // vorm: -3 t/m +3
+        if(pGroup === slotGroup) return base;
+        if(slotGroup === "GK" || pGroup === "GK") return Math.round(base * 0.5);
         // Naastgelegen linie (DEF<->MID of MID<->ATT) kost minder dan DEF<->ATT
         const order = { DEF: 0, MID: 1, ATT: 2 };
         const dist = Math.abs(order[pGroup] - order[slotGroup]);
-        return Math.round(p.ovr * (dist >= 2 ? 0.7 : 0.85));
+        return Math.round(base * (dist >= 2 ? 0.7 : 0.85));
+    },
+
+    // --- VORM & MORAAL ---
+    // Moraal (0-100, neutraal 60) geeft -4 t/m +4 op de teamsterkte.
+    getMoraleBonus() {
+        const m = Store.state.club.morale !== undefined ? Store.state.club.morale : 60;
+        return Math.max(-4, Math.min(4, Math.round((m - 60) / 10)));
+    },
+
+    getMoraleLabel(m) {
+        if(m >= 85) return "🔥 Euforisch";
+        if(m >= 70) return "😃 Goed";
+        if(m >= 50) return "🙂 Normaal";
+        if(m >= 35) return "😕 Matig";
+        return "😞 Slecht";
+    },
+
+    // Na elke eigen wedstrijd (competitie of beker): moraal en spelersvorm bijwerken
+    updateFormAndMorale(myGoals, theirGoals, oppStrength, events) {
+        const club = Store.state.club;
+        if(club.morale === undefined) club.morale = 60;
+        const myStr = this.calculatePlayerTeamStrength();
+        const underdog = (oppStrength || myStr) - myStr; // >0: tegenstander was sterker
+
+        let delta = 0;
+        if(myGoals > theirGoals) delta = 7 + Math.max(0, Math.min(6, Math.round(underdog / 2)));
+        else if(myGoals < theirGoals) delta = -7 + Math.max(0, Math.min(4, Math.round(underdog / 2)));
+        else delta = underdog > 3 ? 3 : 0;
+        // Langzaam terug naar neutraal, zodat één wedstrijd niet alles bepaalt
+        club.morale = Math.max(0, Math.min(100, Math.round(club.morale + delta + (60 - club.morale) * 0.1)));
+
+        // Spelersvorm voor de opgestelde 11
+        const scorers = {};
+        (events || []).forEach(e => { if(e.type === 'goal' && e.scorerId) scorers[e.scorerId] = (scorers[e.scorerId] || 0) + 1; });
+        const won = myGoals > theirGoals, lost = myGoals < theirGoals;
+        this.getLineupPlayers().forEach(p => {
+            let f = p.form || 0;
+            if(f !== 0 && Math.random() < 0.3) f -= Math.sign(f);   // vorm zakt vanzelf weg
+            if(won && Math.random() < 0.5) f++;
+            if(lost && Math.random() < 0.5) f--;
+            if(scorers[p.id]) f += 1;
+            if(p.pos === 'K' && theirGoals === 0) f += 1;            // de nul gehouden
+            p.form = Math.max(-3, Math.min(3, f));
+        });
+        // Bankzitters raken langzaam uit vorm (terug naar 0)
+        const lineupIds = new Set(this.getLineupPlayers().map(p => p.id));
+        Store.state.team.forEach(p => {
+            if(!lineupIds.has(p.id) && p.form) p.form -= Math.sign(p.form);
+        });
     },
 
     // Kies automatisch de beste 11 voor de huidige formatie
@@ -434,7 +484,7 @@ createPlayer(posOverride, ageOverride) {
             const p = Store.state.team.find(x => x.id === s.id);
             total += p ? this.effectiveOvr(p, s.group) : 20; // leeg gat = zwakke amateur
         });
-        return Math.round(total / slots.length);
+        return Math.round(total / slots.length) + this.getMoraleBonus();
     },
 
     // De opgestelde spelers (voor scorers/blessures)
@@ -806,19 +856,39 @@ createPlayer(posOverride, ageOverride) {
         const cost = 25000;
         if(Store.state.club.budget < cost) return UI.toast("Scouten kost € 25.000");
         Store.state.club.budget -= cost;
+        const lvl = Store.state.club.facilities.training;
         const talent = this.createPlayer(null, 15 + UTILS.rand(0,1));
         // Schaal de sub-stats naar het gewenste talentniveau, zodat OVR
-        // en att/def/spd consistent blijven (OVR wordt herberekend bij training)
-        const targetOvr = 35 + UTILS.rand(0, 15);
+        // en att/def/spd consistent blijven. Beter trainingscomplex = beter talent.
+        const targetOvr = 33 + Math.round(lvl * 1.5) + UTILS.rand(0, 12);
         const scale = targetOvr / Math.max(1, talent.ovr);
         const clamp = (n) => Math.max(10, Math.min(99, Math.round(n)));
         talent.att = clamp(talent.att * scale);
         talent.def = clamp(talent.def * scale);
         talent.spd = clamp(talent.spd * scale);
         this.recalcPlayer(talent);
+        // Potentieel pas NA het schalen bepalen (anders lag het plafond veel te laag)
+        // Jeugdtalenten hebben veel groeiruimte; een beter complex trekt betere talenten aan
+        talent.potential = Math.min(94, talent.ovr + UTILS.rand(10, 30) + Math.max(0, lvl - 3) * 3);
+        talent.scoutGrade = this.scoutGradeFor(talent, lvl);
         talent.value = 10000; talent.wage = 100; talent.contractYears = 3;
         Store.state.youthAcademy.push(talent);
-        Store.save(); UI.render(); UI.toast("Talent gevonden!");
+        Store.save(); UI.render();
+        UI.alert("🔎 Scoutingrapport", `<strong>${talent.name}</strong> (${talent.age} jr, ${talent.pos}) — OVR ${talent.ovr}<br><br>Oordeel van de scout: <strong>${this.scoutGradeLabel(talent.scoutGrade)}</strong><br><small class="muted">Een scout kan zich vergissen. Hoe beter je trainingscomplex, hoe betrouwbaarder het rapport.</small>`);
+    },
+
+    // Scoutingcijfer A-D op basis van het (verborgen) potentieel, met een kans op een
+    // vergissing van één cijfer. Die kans is kleiner bij een hoger trainingsniveau.
+    scoutGradeFor(p, lvl) {
+        const grades = ['A', 'B', 'C', 'D'];
+        let idx = p.potential >= 80 ? 0 : p.potential >= 72 ? 1 : p.potential >= 64 ? 2 : 3;
+        const errChance = Math.max(0.1, 0.35 - (lvl - 3) * 0.06);
+        if(Math.random() < errChance) idx += Math.random() < 0.5 ? -1 : 1;
+        return grades[Math.max(0, Math.min(3, idx))];
+    },
+
+    scoutGradeLabel(g) {
+        return { A: "A — Toptalent 🌟🌟🌟", B: "B — Veelbelovend 🌟🌟", C: "C — Degelijk 🌟", D: "D — Beperkt" }[g] || "Onbekend";
     },
 
     promoteYouth(id) {
@@ -827,6 +897,8 @@ createPlayer(posOverride, ageOverride) {
         if(Store.state.team.length >= 30) return UI.toast("Selectie is vol!");
         if(Store.state.club.budget < 5000) return UI.toast("Te weinig geld");
         Store.state.club.budget -= 5000;
+        this.recalcPlayer(p); // echt salaris en marktwaarde zodra hij profvoetballer wordt
+        p.contractYears = 3;
         Store.state.team.push(p); Store.state.youthAcademy.splice(idx, 1);
         Store.save(); UI.render(); UI.toast(`${p.name} getekend!`);
     },
@@ -1151,27 +1223,37 @@ playCupMatch() {
         const c = Store.state.cup;
         if(!c.inTournament) return;
         
-        // 1. Tegenstander bepalen (Geen Jong teams)
-        const possibleDivs = [1, 2, 3];
-        const rndDiv = UTILS.choice(possibleDivs);
-        
-        // Filter Jong teams eruit
-        const opponents = Store.state.competitions[rndDiv].filter(t => 
-            t.id !== Store.state.club.id && 
-            !this.isYouthTeam(t.name)
-        );
-        // Fallback als filter faalt (zeldzaam)
-        const opp = opponents.length > 0 ? UTILS.choice(opponents) : Store.state.competitions[rndDiv][0];
+        const cupDays = [5, 10, 15, 20];
+        const day = Store.state.game.day;
+        const roundIdx = Math.max(0, cupDays.indexOf(day)); // 0 = 1/8 finale ... 3 = finale
+
+        // 1. Tegenstander: uit je eigen divisie of één hoger/lager (geen Jong-teams).
+        //    Hoe verder je komt, hoe sterker de tegenstander.
+        const myDiv = Store.state.club.division;
+        let pool = [];
+        for(let d = Math.max(1, myDiv - 1); d <= Math.min(5, myDiv + 1); d++) {
+            (Store.state.competitions[d] || []).forEach(t => {
+                if(t.id !== Store.state.club.id && !this.isYouthTeam(t.name)) pool.push(t);
+            });
+        }
+        pool.sort((a, b) => b.strength - a.strength);
+        // Ronde 1: hele pool; finale: alleen het sterkste kwart
+        const share = [1, 0.7, 0.45, 0.25][roundIdx];
+        const candidates = pool.slice(0, Math.max(1, Math.ceil(pool.length * share)));
+        const opp = candidates.length > 0 ? UTILS.choice(candidates) : Store.state.competitions[myDiv].find(t => t.id !== Store.state.club.id);
 
         // 2. Wedstrijd spelen met Match Engine (geeft object terug met events)
-        const matchData = this.playMatch({strength: this.calculatePlayerTeamStrength(), id: Store.state.club.id}, opp);
+        const myStrength = this.calculatePlayerTeamStrength();
+        const matchData = this.playMatch({strength: myStrength, id: Store.state.club.id}, opp);
         const res = matchData.score; // [goalsHome, goalsAway]
         
         // 3. Winst of Verlies bepalen
-        let msg = "", win = false;
+        let msg = "", win = false, shootout = null;
         if(res[0] === res[1]) {
-            win = Math.random() > 0.5;
-            msg = `Gelijkspel (${res[0]}-${res[1]}). Strafschoppen... ${win ? 'GEWONNEN!' : 'VERLOREN.'}`;
+            shootout = this.penaltyShootout(myStrength, opp);
+            win = shootout.win;
+            msg = `Gelijkspel (${res[0]}-${res[1]}). Strafschoppen: <strong>${shootout.me}-${shootout.them}</strong> — ${win ? 'GEWONNEN!' : 'VERLOREN.'}`;
+            if(shootout.hero) msg += `<br>${shootout.hero}`;
         } else if(res[0] > res[1]) { 
             win = true; 
             msg = `WINST! (${res[0]}-${res[1]})`; 
@@ -1179,9 +1261,8 @@ playCupMatch() {
             win = false; 
             msg = `VERLIES. (${res[0]}-${res[1]})`; 
         }
-
-        const cupDays = [5, 10, 15, 20];
-        const day = Store.state.game.day;
+        // Vorm & moraal (strafschoppen tellen als gelijkspel)
+        this.updateFormAndMorale(res[0], res[1], opp.strength, matchData.events);
         let roundName = "";
         if(day === 5) roundName = "1/8 Finale";
         if(day === 10) roundName = "Kwartfinale";
@@ -1195,6 +1276,7 @@ playCupMatch() {
             result: msg, 
             score: res, 
             win: win,
+            shootout: shootout ? [shootout.me, shootout.them] : null,
             events: matchData.events 
         });
 
@@ -1208,20 +1290,55 @@ playCupMatch() {
         }, { competition: `KNVB Beker — ${roundName}` });
 
         // 6. Resultaat afhandelen
+        const prizes = CONFIG.cupPrizes; // prijzengeld per gewonnen ronde
         if(!win) {
             c.inTournament = false;
-            UI.alert(`🏆 KNVB Beker - ${roundName}`, `${msg}<br><br>Je ligt uit het toernooi.`);
-        } else {
             if(roundName === "FINALE") {
-                Store.state.club.budget += 250000;
+                Store.state.club.budget += prizes.runnerUp;
+                UI.alert(`🏆 KNVB Beker - ${roundName}`, `${msg}<br><br>Verloren finale... Als finalist ontvang je wel <strong>${UTILS.fmtMoney(prizes.runnerUp)}</strong>.`);
+            } else {
+                UI.alert(`🏆 KNVB Beker - ${roundName}`, `${msg}<br><br>Je ligt uit het toernooi.`);
+            }
+        } else {
+            const prize = prizes.rounds[roundIdx];
+            Store.state.club.budget += prize;
+            if(roundName === "FINALE") {
                 c.inTournament = false;
-                UI.alert("🏆🏆🏆 Bekerwinnaar!", `Je wint de KNVB Beker!<br><br>Bonus: <strong>€ 250.000</strong>`);
+                if(Store.state.manager) Store.state.manager.reputation = Math.min(100, (Store.state.manager.reputation || 50) + 5);
+                UI.alert("🏆🏆🏆 Bekerwinnaar!", `Je wint de KNVB Beker!<br><br>Bonus: <strong>${UTILS.fmtMoney(prize)}</strong> en +5 reputatie`);
             } else {
                 // Volgende ronde bijwerken zodat de Beker-pagina klopt
                 c.nextRound = cupDays.find(d => d > day) || 0;
-                UI.alert(`🏆 KNVB Beker - ${roundName}`, `${msg}<br><br>Je bent door naar de volgende ronde!`);
+                UI.alert(`🏆 KNVB Beker - ${roundName}`, `${msg}<br><br>Je bent door naar de volgende ronde! Premie: <strong>${UTILS.fmtMoney(prize)}</strong>`);
             }
         }
+    },
+
+    // Strafschoppenreeks: kans per penalty hangt af van de sterkte van de schutters
+    // tegenover de keeper van de tegenstander. 5 per kant, daarna sudden death.
+    penaltyShootout(myStrength, opp) {
+        const myKeeper = this.getLineupPlayers().find(p => p.pos === 'K');
+        const myGK = myKeeper ? myKeeper.ovr + (myKeeper.form || 0) : myStrength - 10;
+        const oppKeepers = (opp.squad || []).filter(p => p.pos === 'K').sort((a, b) => b.ovr - a.ovr);
+        const oppGK = oppKeepers.length ? oppKeepers[0].ovr : opp.strength;
+        const clamp = x => Math.max(0.55, Math.min(0.92, x));
+        const pMe = clamp(0.76 + (myStrength - oppGK) / 250);
+        const pThem = clamp(0.76 + (opp.strength - myGK) / 250);
+        let me = 0, them = 0, saves = 0;
+        for(let i = 0; i < 5; i++) {
+            if(Math.random() < pMe) me++;
+            if(Math.random() < pThem) them++; else saves++;
+            if(me > them + (4 - i) || them > me + (4 - i)) break; // al beslist
+        }
+        let rounds = 0;
+        while(me === them && rounds < 20) {
+            const a = Math.random() < pMe, b = Math.random() < pThem;
+            if(!b) saves++;
+            me += a ? 1 : 0; them += b ? 1 : 0; rounds++;
+        }
+        if(me === them) me++; // vangnet
+        const hero = (saves >= 2 && myKeeper && me > them) ? `🧤 ${myKeeper.name} stopt ${saves} penalty's!` : "";
+        return { win: me > them, me, them, hero };
     },
     
     upgradeFacility(type) { 
@@ -1628,6 +1745,7 @@ processMatchday() {
         Store.state.club.division = targetDiv;
         Store.state.club.budget = this.jobStartBudget(targetDiv);
         Store.state.club.inDebt = false;
+        Store.state.club.morale = 60;
         Store.state.club.facilities = { stadium: 1, training: 1, medical: 1 };
         Store.state.club.tactic = "neutral";
         Store.state.club.shirtSponsor = null;
@@ -1708,6 +1826,10 @@ simulateRound(divNr, report) {
                 Store.state.results.push(entry);
                 if(!Store.state.seasonResults) Store.state.seasonResults = [];
                 Store.state.seasonResults.push(entry);
+
+                const iAmHome = h.id === Store.state.club.id;
+                const [gh, ga] = matchData.score;
+                this.updateFormAndMorale(iAmHome ? gh : ga, iAmHome ? ga : gh, (iAmHome ? a : h).strength, matchData.events);
             }
 
             this.applyResult(h, a, matchData);
@@ -2254,6 +2376,36 @@ endSeason() {
             msg += `<br><br>📈 <strong>Grootste ontwikkeling:</strong><br>- ${top.map(g => `${g.name} (+${g.delta})`).join("<br>- ")}`;
         }
 
+        // 4a2. JEUGDOPLEIDING: talenten worden ouder en ontwikkelen zich.
+        //      Een beter trainingscomplex geeft extra groei. Op 19 jaar zitten ze
+        //      in hun laatste jaar; op 20 jaar vertrekken ze als je ze niet doorschuift.
+        if(Array.isArray(Store.state.youthAcademy) && Store.state.youthAcademy.length > 0) {
+            const tLvl = Store.state.club.facilities.training;
+            const grown = [], gone = [];
+            Store.state.youthAcademy.forEach(p => {
+                p.age++;
+                let delta = this.developPlayer(p);
+                // Extra groei door de jeugdtrainers (begrensd door het potentieel)
+                const room = Math.max(0, p.potential - p.ovr);
+                const extra = Math.min(room, UTILS.rand(0, Math.max(0, tLvl - 1)));
+                if(extra > 0) {
+                    p.att = Math.min(99, p.att + extra); p.def = Math.min(99, p.def + extra); p.spd = Math.min(99, p.spd + extra);
+                    this.recalcPlayer(p);
+                    delta += extra;
+                }
+                p.value = 10000; p.wage = 100; // jeugdspelers kosten nog (bijna) niets
+                if(delta > 0) grown.push(`${p.name} (+${delta}, nu ${p.ovr})`);
+            });
+            Store.state.youthAcademy = Store.state.youthAcademy.filter(p => {
+                if(p.age >= 20) { gone.push(p.name); return false; }
+                return true;
+            });
+            if(grown.length > 0) msg += `<br><br>🎓 <strong>Jeugdopleiding:</strong><br>- ${grown.join("<br>- ")}`;
+            if(gone.length > 0) msg += `<br><br>🚪 <strong>Te oud voor de jeugd, vertrokken:</strong><br>- ${gone.join("<br>- ")}`;
+            const lastYear = Store.state.youthAcademy.filter(p => p.age >= 19).map(p => p.name);
+            if(lastYear.length > 0) msg += `<br><br>⏳ <strong>Laatste jaar in de jeugd</strong> (schuif ze door of ze vertrekken): ${lastYear.join(", ")}`;
+        }
+
         // 4b. CONTRACTEN: elk seizoen telt af; spelers zonder contract vertrekken
         //     Al verkochte spelers blijven tot de window opengaat, zodat de koper ze krijgt en jij het geld.
         Store.state.team.forEach(p => {
@@ -2274,6 +2426,9 @@ endSeason() {
         // 5. Nieuw schema voor alle (herschikte) divisies
         this.generateAllSchedules();
         this.assignAIStyles(); // nieuwe speelstijlen voor het nieuwe seizoen
+        // Nieuw seizoen: moraal half terug naar neutraal, vorm op nul
+        Store.state.club.morale = Math.round(60 + ((Store.state.club.morale ?? 60) - 60) / 2);
+        Store.state.team.forEach(p => { p.form = 0; });
         
         // 6. Update UI en Save
         Store.state.ui.viewDivision = Store.state.club.division;

@@ -1,5 +1,5 @@
 export const CONFIG = {
-    version: "3.13.0", 
+    version: "3.14.0", 
     gameTitle: "Online Voetbal Manager",
     startBudget: 150000,
     currency: "€",
@@ -9,6 +9,9 @@ export const CONFIG = {
     // Div 5 winnaar (18 teams): 14.000 * 18 = € 252.000
     // Div 1 winnaar (18 teams): 110.000 * 18 = € 1.980.000
     prizePerPlace: { 1: 110000, 2: 70000, 3: 40000, 4: 22000, 5: 14000 },
+
+    // KNVB Beker: premie per gewonnen ronde (1/8, kwart, halve, finale) en voor de verliezend finalist
+    cupPrizes: { rounds: [40000, 75000, 125000, 300000], runnerUp: 125000 },
 
     // Economie
     economy: {

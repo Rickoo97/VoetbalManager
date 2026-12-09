@@ -62,5 +62,15 @@ export const UTILS = {
             <div class="player-eyes"></div>
             <div class="player-mouth"></div>
         </div>`;
+    },
+
+    // Vormpijl achter een spelersnaam (vorm -3 t/m +3)
+    formArrow(form) {
+        const f = form || 0;
+        if(f >= 2) return ` <span title="Topvorm (+${f})" style="color:#22c55e; font-size:12px">▲▲</span>`;
+        if(f === 1) return ` <span title="Goede vorm (+1)" style="color:#22c55e; font-size:12px">▲</span>`;
+        if(f === -1) return ` <span title="Matige vorm (-1)" style="color:#ef4444; font-size:12px">▼</span>`;
+        if(f <= -2) return ` <span title="Slechte vorm (${f})" style="color:#ef4444; font-size:12px">▼▼</span>`;
+        return "";
     }
 };
