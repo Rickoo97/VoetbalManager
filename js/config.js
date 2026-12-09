@@ -19,12 +19,14 @@ export const CONFIG = {
             name: "Makkelijk", icon: "🙂",
             startBudget: 500000,
             autoShirtSponsor: true,
-            desc: "Je start met € 500.000 en er is al een shirtsponsor getekend voor het hele seizoen. Ideaal om het spel te leren kennen."
+            autoStadiumSponsor: true,
+            desc: "Je start met € 500.000 en er zijn al een shirt- en stadionsponsor getekend voor het hele seizoen. Ideaal om het spel te leren kennen."
         },
         hard: {
             name: "Moeilijk", icon: "💀",
             startBudget: 150000,
             autoShirtSponsor: false,
+            autoStadiumSponsor: false,
             desc: "Je start met € 150.000 en geen sponsors. Alles regel je zelf — elke euro telt."
         }
     },

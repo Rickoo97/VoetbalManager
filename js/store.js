@@ -260,6 +260,11 @@ export const Store = {
             this.state.club.shirtSponsor = { name: best.name, amount: best.amount, weeksLeft: Engine.getSeasonLength() };
             this.state.club.shirtSponsorOffers = [];
         }
+        if(diff.autoStadiumSponsor && this.state.club.stadiumSponsorOffers.length > 0) {
+            const best = this.state.club.stadiumSponsorOffers.reduce((a, b) => a.amount > b.amount ? a : b);
+            this.state.club.stadiumSponsor = { name: best.name, amount: best.amount, weeksLeft: Engine.getSeasonLength() };
+            this.state.club.stadiumSponsorOffers = [];
+        }
         Engine.initCupSeason();
 
         Engine.determineObjective()

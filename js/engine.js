@@ -966,12 +966,14 @@ placeBid(id) {
 
         // --- BIEDEN VIA MODAL ---
         const isOpen = this.isTransferWindowOpen();
-        const minV = Math.round(p.value * 0.9); const maxV = Math.round(p.value * 1.3);
         const fromClub = p.fromClub ? ` van <strong>${p.fromClub}</strong>` : "";
-        let info = `Marktwaarde-indicatie: <strong>${UTILS.fmtMoney(minV)} - ${UTILS.fmtMoney(maxV)}</strong><br>Doe een bod op <strong>${p.name}</strong>${fromClub} (${p.age} jr, OVR ${p.ovr}):`;
+        // Vraagprijs direct tonen en als standaardbod invullen (bieden onder de vraagprijs wordt geweigerd)
+        const asking = Math.ceil(this.getRequiredBid(p) / 1000) * 1000;
+        let info = `Marktwaarde: <strong>${UTILS.fmtMoney(p.value)}</strong> • Vraagprijs: <strong>${UTILS.fmtMoney(asking)}</strong><br>
+            <small class="muted">Salaris na aankoop: ±${UTILS.fmtMoney(this.calcWage(p))}/wk</small><br><br>Doe een bod op <strong>${p.name}</strong>${fromClub} (${p.age} jr, OVR ${p.ovr}):`;
         if(!isOpen) info += `<br><br><span style="color:#fbbf24">⏳ De transfermarkt is gesloten. Bij een akkoord sluit hij pas aan bij ${this.nextWindowLabel()}.</span>`;
 
-        UI.prompt(`💸 Bod op ${p.name}`, info, p.value, (val) => {
+        UI.prompt(`💸 Bod op ${p.name}`, info, asking, (val) => {
             const bid = parseInt(val);
             if(isNaN(bid) || bid <= 0) return UI.toast("Ongeldig bedrag");
             if(Store.state.club.budget < bid) return UI.toast("Onvoldoende budget!");
