@@ -1,5 +1,5 @@
 export const CONFIG = {
-    version: "3.16.0", 
+    version: "3.17.0", 
     gameTitle: "Online Voetbal Manager",
     startBudget: 150000,
     currency: "€",
@@ -19,15 +19,57 @@ export const CONFIG = {
             name: "Makkelijk", icon: "🙂",
             startBudget: 500000,
             autoShirtSponsor: true,
-            desc: "Je start met € 500.000 en er is al een shirtsponsor getekend voor het hele seizoen. Ideaal om het spel te leren kennen."
+            autoStadiumSponsor: true,
+            desc: "Je start met € 500.000 en er zijn al een shirt- en stadionsponsor getekend voor het hele seizoen. Ideaal om het spel te leren kennen."
         },
         hard: {
             name: "Moeilijk", icon: "💀",
             startBudget: 150000,
             autoShirtSponsor: false,
+            autoStadiumSponsor: false,
             desc: "Je start met € 150.000 en geen sponsors. Alles regel je zelf — elke euro telt."
         }
     },
+
+    // --- SPONSORING ---
+    // Sponsorplekken. base = weekbedrag per divisiefactor (6 - divisie); stadion via getStadiumSponsorBase.
+    sponsorSlots: {
+        shirt:   { label: "Hoofdsponsor (borst)", short: "Hoofdsponsor", newsLabel: "hoofdsponsor", icon: "👕", base: 15000, field: "shirtSponsor",   offers: "shirtSponsorOffers",   dur: [10, 34] },
+        sleeve:  { label: "Mouwsponsor",          short: "Mouwsponsor",  newsLabel: "mouwsponsor",  icon: "💪", base: 3750,  field: "sleeveSponsor",  offers: "sleeveSponsorOffers",  dur: [15, 38] },
+        back:    { label: "Rugsponsor",           short: "Rugsponsor",   newsLabel: "rugsponsor",   icon: "🔙", base: 3000,  field: "backSponsor",    offers: "backSponsorOffers",    dur: [15, 38] },
+        stadium: { label: "Stadionnaam",          short: "Stadionnaam",  newsLabel: "naamgever van het stadion", icon: "🏟️", field: "stadiumSponsor", offers: "stadiumSponsorOffers", dur: [15, 40] }
+    },
+    // Prestatiecontract: deel van het vaste bedrag + bonussen (als factor van het normale weekbedrag)
+    sponsorPerformance: { fixedShare: 0.7, winBonus: 0.6, promoBonus: 6, cupBonus: 4 },
+    // Reclameborden: aantal = 1 + stadionniveau (max 8), betaald per thuiswedstrijd
+    boards: { maxSlots: 8, basePerHomeMatch: 1000 },
+
+    // Merken met branche (cat) en niveau (tier: 1 lokaal, 2 regionaal, 3 nationaal, 4 internationaal).
+    // Twee merken uit dezelfde branche kunnen niet tegelijk op shirt/stadion.
+    brands: [
+        { name: "Bakkerij Jansen", cat: "bakker", tier: 1 }, { name: "Garage Snel", cat: "auto", tier: 1 },
+        { name: "Café 't Hoekje", cat: "horeca", tier: 1 }, { name: "Slagerij Henk", cat: "slager", tier: 1 },
+        { name: "Kapsalon Modern", cat: "kapper", tier: 1 }, { name: "Visboer Urk", cat: "vis", tier: 1 },
+        { name: "Schilderbedrijf Kwast", cat: "bouw", tier: 1 }, { name: "Fietsenmaker Trapper", cat: "fiets", tier: 1 },
+        { name: "Pizzeria Napoli", cat: "horeca", tier: 1 }, { name: "Bouwbedrijf Stevig", cat: "bouw", tier: 1 },
+        { name: "Autobedrijf Roos", cat: "auto", tier: 1 }, { name: "Tandartspraktijk Glimlach", cat: "zorg", tier: 1 },
+        { name: "Makelaardij Thuis", cat: "makelaar", tier: 1 }, { name: "Bloemen de Tulp", cat: "bloemen", tier: 1 },
+        { name: "Brouwerij De Zwaan", cat: "bier", tier: 2 }, { name: "Omroep Regio", cat: "media", tier: 2 },
+        { name: "Autohuis Van Leeuwen", cat: "auto", tier: 2 }, { name: "Bouwgroep Noord", cat: "bouw", tier: 2 },
+        { name: "Wooncorporatie Samen", cat: "makelaar", tier: 2 }, { name: "Installatietechniek Van Dam", cat: "installatie", tier: 2 },
+        { name: "Transport Snelweg", cat: "transport", tier: 2 }, { name: "Zuivel Boerenland", cat: "zuivel", tier: 2 },
+        { name: "Hotel De Kroon", cat: "horeca", tier: 2 }, { name: "Uitzendbureau Werkt", cat: "uitzend", tier: 2 },
+        { name: "Jumbo", cat: "supermarkt", tier: 3 }, { name: "Albert Heijn", cat: "supermarkt", tier: 3 },
+        { name: "Gamma", cat: "bouwmarkt", tier: 3 }, { name: "Praxis", cat: "bouwmarkt", tier: 3 },
+        { name: "Coolblue", cat: "elektronica", tier: 3 }, { name: "Bol.com", cat: "webshop", tier: 3 },
+        { name: "Hema", cat: "warenhuis", tier: 3 }, { name: "Kruidvat", cat: "drogist", tier: 3 },
+        { name: "MediaMarkt", cat: "elektronica", tier: 3 }, { name: "Ziggo", cat: "telecom", tier: 3 },
+        { name: "KPN", cat: "telecom", tier: 3 }, { name: "Heineken", cat: "bier", tier: 4 },
+        { name: "Philips", cat: "elektronica", tier: 4 }, { name: "ASML", cat: "tech", tier: 4 },
+        { name: "Shell", cat: "energie", tier: 4 }, { name: "ING", cat: "bank", tier: 4 },
+        { name: "Adidas", cat: "sport", tier: 4 }, { name: "Nike", cat: "sport", tier: 4 },
+        { name: "Fly Emirates", cat: "luchtvaart", tier: 4 }, { name: "Booking.com", cat: "reizen", tier: 4 }
+    ],
 
     // Kans per speelronde op een clubgebeurtenis (investeerder, schandaal, blessuregolf, ...)
     eventChance: 0.15,

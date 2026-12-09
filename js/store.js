@@ -97,7 +97,18 @@ export const Store = {
                     if(p.potential === undefined) Engine.assignPotential(p);
                 };
                 
+                // Saves van vóór de nieuwe economie (3.13+) hebben nog geen carrière-object.
+                // Zij krijgen eenmalig een overgangsbudget, zodat de hogere salarissen
+                // niet direct een gat slaan.
+                const isLegacy = !parsed.career;
+                const oldWages = (this.state.team || []).reduce((s, p) => s + (p.wage || 0), 0);
                 if(this.state.team) this.state.team.forEach(upgradePlayer);
+                const newWages = (this.state.team || []).reduce((s, p) => s + (p.wage || 0), 0);
+                if(isLegacy && newWages > oldWages && this.state.team.length > 0) {
+                    const comp = Math.round((newWages - oldWages) * 15 / 1000) * 1000;
+                    this.state.club.budget += comp;
+                    this.state._migrationNotice = { comp, oldWages, newWages };
+                }
                 if(this.state.market) this.state.market.forEach(upgradePlayer);
                 if(this.state.youthAcademy) this.state.youthAcademy.forEach(upgradePlayer);
 
@@ -153,6 +164,13 @@ export const Store = {
                 if(this.state.team && this.state.team.length > 0 && !this.state.club.stadiumSponsor && this.state.club.stadiumSponsorOffers.length === 0) {
                     Engine.generateStadiumSponsorOffers();
                 }
+                // Sponsoring 2.0 (3.17): mouw/rug, reclameborden, tevredenheid
+                if(this.state.team && this.state.team.length > 0) {
+                    Engine.ensureSponsorState();
+                    if(!this.state.club.sleeveSponsor && this.state.club.sleeveSponsorOffers.length === 0) Engine.generateSlotOffers('sleeve');
+                    if(!this.state.club.backSponsor && this.state.club.backSponsorOffers.length === 0) Engine.generateSlotOffers('back');
+                    Engine.topUpBoardOffers();
+                }
 
                 // 3. Cup check (voor oude saves die nog geen cup hadden)
                 if(!this.state.cup) {
@@ -203,10 +221,6 @@ export const Store = {
         this.state.club.budget = diff.startBudget;
         this.state.club.facilities = { stadium: 1, training: 1, medical: 1 };
         this.state.club.tactic = "neutral";
-        this.state.club.shirtSponsor = null;
-        this.state.club.shirtSponsorOffers = [];
-        this.state.club.stadiumSponsor = null;
-        this.state.club.stadiumSponsorOffers = [];
         this.state.game.day = 1;
         this.state.game.season = 1;
         this.state.game.over = false;
@@ -241,13 +255,18 @@ export const Store = {
         this.state.club.morale = 60;
         Engine.ensureCareer();
         Engine.assignRival(true);
-        Engine.generateShirtSponsorOffers();
-        Engine.generateStadiumSponsorOffers();
+        Engine.resetSponsors(); // alle sponsorplekken leeg + aanbiedingen + reclameborden
         // Makkelijke modus: beste shirtsponsor-aanbieding meteen getekend, voor een heel seizoen
         if(diff.autoShirtSponsor && this.state.club.shirtSponsorOffers.length > 0) {
             const best = this.state.club.shirtSponsorOffers.reduce((a, b) => a.amount > b.amount ? a : b);
-            this.state.club.shirtSponsor = { name: best.name, amount: best.amount, weeksLeft: Engine.getSeasonLength() };
+            this.state.club.shirtSponsor = { name: best.name, brand: best.brand, category: best.category, tier: best.tier, amount: best.amount, baseAmount: best.amount, weeksLeft: Engine.getSeasonLength(), contract: 'fixed', satisfaction: 60 };
             this.state.club.shirtSponsorOffers = [];
+        }
+        if(diff.autoStadiumSponsor) Engine.generateSlotOffers('stadium'); // opnieuw, zonder de branche van de hoofdsponsor
+        if(diff.autoStadiumSponsor && this.state.club.stadiumSponsorOffers.length > 0) {
+            const best = this.state.club.stadiumSponsorOffers.reduce((a, b) => a.amount > b.amount ? a : b);
+            this.state.club.stadiumSponsor = { name: best.name, brand: best.brand, category: best.category, tier: best.tier, amount: best.amount, baseAmount: best.amount, weeksLeft: Engine.getSeasonLength(), contract: 'fixed', satisfaction: 60 };
+            this.state.club.stadiumSponsorOffers = [];
         }
         Engine.initCupSeason();
 

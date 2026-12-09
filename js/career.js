@@ -51,7 +51,14 @@ export const CareerMethods = {
         if(!c.achievements || typeof c.achievements !== 'object') c.achievements = {};
         if(!Array.isArray(c.clubs)) c.clubs = [];
         if(s.club && s.club.name && !c.clubs.includes(s.club.name) && (s.team || []).length > 0) c.clubs.push(s.club.name);
-        if(typeof c.seasonLosses !== 'number') c.seasonLosses = 0;
+        if(typeof c.seasonLosses !== 'number') {
+            // Oude save midden in het seizoen: tel de al gespeelde nederlagen mee
+            const myName = s.club ? s.club.name : null;
+            c.seasonLosses = (s.seasonResults || []).filter(r => {
+                const home = r.home === myName; const [h, a] = r.score || [0, 0];
+                return home ? h < a : a < h;
+            }).length;
+        }
         if(typeof c.lastEventDay !== 'number') c.lastEventDay = -99;
         return c;
     },
@@ -124,15 +131,20 @@ export const CareerMethods = {
         const teams = (Store.state.competitions || {})[club.division];
         if(!teams) return;
         const others = teams.filter(t => t.id !== club.id && !this.isYouthTeam(t.name));
-        if(!force && club.rivalId && others.some(t => t.id === club.rivalId)) return;
 
-        // Echte derby's (op naam)
-        const known = (CONFIG.derbies || []).find(pair => pair.includes(club.name));
-        if(known) {
-            const otherName = known.find(n => n !== club.name);
-            const t = others.find(x => x.name === otherName);
-            if(t) { club.rivalId = t.id; return; }
+        // Echte derby's (op naam): de eerste derbypartner die in jouw divisie speelt
+        const realPartner = (CONFIG.derbies || [])
+            .filter(pair => pair.includes(club.name))
+            .map(pair => others.find(x => x.name === pair.find(n => n !== club.name)))
+            .find(Boolean);
+        if(realPartner) {
+            if(club.rivalId !== realPartner.id) {
+                club.rivalId = realPartner.id;
+                this.addNews(`🔥 De derby is terug: <strong>${club.name} – ${realPartner.name}</strong>!`, 'derby');
+            }
+            return;
         }
+        if(!force && club.rivalId && others.some(t => t.id === club.rivalId)) return;
         const myStr = this.calculatePlayerTeamStrength();
         const close = [...others].sort((a, b) => Math.abs(a.strength - myStr) - Math.abs(b.strength - myStr)).slice(0, 3);
         const pick = close.length ? UTILS.choice(close) : null;
@@ -200,6 +212,7 @@ export const CareerMethods = {
     maybeTriggerEvent() {
         const c = this.ensureCareer();
         const day = Store.state.game.day;
+        if(Store.state.manager.unemployed || !Store.state.team || Store.state.team.length === 0) return;
         if(day - c.lastEventDay < 4 && day >= c.lastEventDay) return;
         if(Math.random() > CONFIG.eventChance) return;
 
@@ -213,6 +226,10 @@ export const CareerMethods = {
     getEventCandidates() {
         const s = Store.state;
         const club = s.club;
+        // Keuzes die pas later worden beantwoord, gelden alleen als je nog bij dezelfde club werkt
+        const clubIdAtEvent = club.id;
+        const stillHere = () => !s.manager.unemployed && Store.state.club.id === clubIdAtEvent;
+        const guard = (fn) => () => { if(stillHere()) fn(); };
         const f = 6 - club.division; // schaalfactor per divisie
         const money = (n) => UTILS.fmtMoney(n);
 
@@ -226,13 +243,13 @@ export const CareerMethods = {
                     UI.confirm("💼 Investeerder meldt zich",
                         `Een zakenman wil <strong>${money(amount)}</strong> in de club steken.<br><br>
                          Zijn voorwaarde: het bestuursdoel wordt <strong>2 plekken hoger</strong> (nu: ${s.board.objective}).`,
-                        () => {
+                        guard(() => {
                             club.budget += amount;
                             s.board.objectiveRank = Math.max(1, (s.board.objectiveRank || 10) - 2);
                             s.board.objective = `Top ${s.board.objectiveRank} (eis investeerder)`;
                             this.addNews(`💼 Investeerder stapt in: ${money(amount)} erbij, maar de lat ligt hoger.`);
                             Store.save(); UI.render();
-                        },
+                        }),
                         { yesLabel: "Accepteren", noLabel: "Afwijzen" });
                 }
             },
@@ -246,19 +263,19 @@ export const CareerMethods = {
                         `Je shirtsponsor <strong>${sp.name}</strong> ligt onder vuur in de media.<br><br>
                          <strong>Opzeggen:</strong> je verliest ${money(sp.amount)}/wk, maar fans en spelers waarderen het (moraal +8, reputatie +2).<br>
                          <strong>Aanhouden:</strong> het geld blijft binnenkomen, maar het bestuur is niet blij (vertrouwen -10).`,
-                        () => {
+                        guard(() => {
                             club.shirtSponsor = null;
                             this.generateShirtSponsorOffers();
                             club.morale = Math.min(100, (club.morale ?? 60) + 8);
                             this.adjustReputation(2);
                             this.addNews(`📰 ${club.name} zegt het contract met ${sp.name} op na ophef.`);
                             Store.save(); UI.render();
-                        },
-                        { yesLabel: "Opzeggen", noLabel: "Aanhouden", danger: true, onNo: () => {
+                        }),
+                        { yesLabel: "Opzeggen", noLabel: "Aanhouden", danger: true, onNo: guard(() => {
                             s.board.confidence = Math.max(0, s.board.confidence - 10);
                             this.addNews(`📰 ${club.name} houdt vast aan omstreden sponsor ${sp.name}.`);
                             Store.save(); UI.render();
-                        } });
+                        }) });
                 }
             },
             // 3. Blessuregolf
@@ -268,10 +285,11 @@ export const CareerMethods = {
                 run: () => {
                     const red = this.getInjuryDurationReduction(club.facilities.medical);
                     const victims = UTILS.shuffle(this.getLineupPlayers()).slice(0, 2);
-                    victims.forEach(p => { p.injuredWeeks = Math.max(1, UTILS.rand(1, 4) - red); });
+                    // +1 omdat de blessureteller later in deze speelronde al één week aftelt
+                    victims.forEach(p => { p.injuredWeeks = Math.max(1, UTILS.rand(1, 4) - red) + 1; });
                     this.validateLineup();
                     UI.alert("🚑 Blessuregolf",
-                        `Een virus en een paar ongelukkige trainingsmomenten:<br>- ${victims.map(p => `${p.name} (${p.injuredWeeks} wk)`).join("<br>- ")}<br><br>
+                        `Een virus en een paar ongelukkige trainingsmomenten:<br>- ${victims.map(p => `${p.name} (${p.injuredWeeks - 1} wk)`).join("<br>- ")}<br><br>
                          <small class="muted">Een betere medische staf verkort de uitval.</small>`);
                     this.addNews(`🚑 Blessuregolf bij ${club.name}: ${victims.map(p => p.name).join(" en ")} vallen uit.`);
                 }
@@ -288,19 +306,20 @@ export const CareerMethods = {
                     UI.confirm("💬 Speler wil opslag",
                         `<strong>${p.name}</strong> (OVR ${p.ovr}) vindt dat hij te weinig verdient en wil <strong>25% meer</strong> salaris (+${money(extra)}/wk).<br><br>
                          Weiger je, dan raakt hij uit vorm en daalt de sfeer in de groep.`,
-                        () => {
+                        guard(() => {
+                            if(!Store.state.team.includes(p)) return; // speler al vertrokken
                             p.wageBonus = (p.wageBonus || 0) + 0.25;
                             this.recalcPlayer(p);
                             p.form = Math.min(3, (p.form || 0) + 1);
                             this.addNews(`💬 ${p.name} krijgt opslag bij ${club.name}.`);
                             Store.save(); UI.render();
-                        },
-                        { yesLabel: "Akkoord", noLabel: "Weigeren", onNo: () => {
+                        }),
+                        { yesLabel: "Akkoord", noLabel: "Weigeren", onNo: guard(() => {
                             p.form = Math.max(-3, (p.form || 0) - 2);
                             club.morale = Math.max(0, (club.morale ?? 60) - 6);
                             this.addNews(`💬 ${p.name} is ontevreden: geen opslag bij ${club.name}.`);
                             Store.save(); UI.render();
-                        } });
+                        }) });
                 }
             },
             // 5. Supporters zamelen geld in

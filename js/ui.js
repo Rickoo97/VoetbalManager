@@ -13,6 +13,17 @@ export const UI = {
         // We luisteren op de body, zodat we alle dynamische knoppen ook vangen
         document.body.addEventListener('click', (e) => this.handleClicks(e));
         this.render();
+
+        // Eenmalige uitleg voor saves van vóór de nieuwe economie
+        const mig = Store.state._migrationNotice;
+        if(mig) {
+            delete Store.state._migrationNotice;
+            Store.save();
+            this.alert("📢 Grote update!", `Het spel heeft een nieuwe economie: salarissen hangen nu sterk af van de rating.<br><br>
+                Je salariskosten gaan van <strong>${UTILS.fmtMoney(mig.oldWages)}</strong> naar <strong>${UTILS.fmtMoney(mig.newWages)}</strong> per week.<br>
+                Als overgang krijg je eenmalig <strong>${UTILS.fmtMoney(mig.comp)}</strong> (15 weken verschil).<br><br>
+                Tip: teken beide sponsors en verkoop dure reservespelers. Bekijk ook Vorm & Moraal, de Jeugd, de Beker en je nieuwe Carrière-pagina!`);
+        }
     },
 
     handleClicks(e) {
@@ -228,6 +239,7 @@ export const UI = {
         box.className = 'modal-content live-box';
         box.innerHTML = `
             <div class="live-competition">${meta.competition || 'Competitie'}</div>
+            ${meta.stadium ? `<div class="live-stadium">🏟️ ${UTILS.escapeHtml(meta.stadium)}</div>` : ''}
             <div class="live-scoreboard">
                 <div class="live-team">${homeBadge}<span class="live-team-name">${m.home}</span></div>
                 <div class="live-score"><span id="live-h">0</span> - <span id="live-a">0</span></div>
@@ -237,6 +249,7 @@ export const UI = {
                 <div class="live-minute" id="live-minute">0'</div>
                 <div class="live-progress"><div class="live-progress-fill" id="live-fill"></div></div>
             </div>
+            ${meta.led && meta.led.length ? `<div class="led-board" aria-label="Reclameborden"><div class="led-track"><span>${meta.led.map(n => UTILS.escapeHtml(n).toUpperCase()).join(' &nbsp;•&nbsp; ')}</span><span aria-hidden="true">${meta.led.map(n => UTILS.escapeHtml(n).toUpperCase()).join(' &nbsp;•&nbsp; ')}</span></div></div>` : ''}
             <div class="live-feed" id="live-feed"><div class="live-kickoff">🏟️ De wedstrijd begint...</div></div>
             <div class="modal-footer">
                 <button class="secondary" id="live-speed">⏩ Sneller</button>
