@@ -1,5 +1,5 @@
 export const CONFIG = {
-    version: "3.14.0", 
+    version: "3.15.0", 
     gameTitle: "Online Voetbal Manager",
     startBudget: 150000,
     currency: "€",
@@ -12,6 +12,21 @@ export const CONFIG = {
 
     // KNVB Beker: premie per gewonnen ronde (1/8, kwart, halve, finale) en voor de verliezend finalist
     cupPrizes: { rounds: [40000, 75000, 125000, 300000], runnerUp: 125000 },
+
+    // Kans per speelronde op een clubgebeurtenis (investeerder, schandaal, blessuregolf, ...)
+    eventChance: 0.15,
+
+    // Echte derby's (op clubnaam). Voor andere clubs wordt automatisch een rivaal gekozen.
+    derbies: [
+        ["Ajax", "Feyenoord"], ["PSV", "Feyenoord"], ["FC Twente", "Heracles Almelo"],
+        ["FC Groningen", "SC Heerenveen"], ["NEC", "Vitesse"], ["FC Utrecht", "Ajax"],
+        ["Sparta Rotterdam", "Excelsior"], ["Go Ahead Eagles", "PEC Zwolle"],
+        ["Willem II", "NAC Breda"], ["FC Den Bosch", "TOP Oss"], ["MVV", "Fortuna Sittard"],
+        ["VVV-Venlo", "MVV"], ["Roda JC", "Fortuna Sittard"], ["FC Emmen", "FC Groningen"],
+        ["De Graafschap", "Vitesse"], ["Cambuur", "SC Heerenveen"], ["ADO Den Haag", "Sparta Rotterdam"],
+        ["Telstar", "AZ"], ["FC Volendam", "AZ"], ["Almere City", "Ajax"], ["RKC Waalwijk", "Willem II"],
+        ["Helmond Sport", "FC Eindhoven"], ["FC Dordrecht", "Excelsior"]
+    ],
 
     // Economie
     economy: {

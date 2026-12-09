@@ -323,7 +323,7 @@ export const UI = {
     // Ja/Nee vraag
     confirm(title, html, onYes, opts = {}) {
         this.modalQueue.push({ title, html, buttons: [
-            { label: opts.noLabel || 'Annuleren', class: 'secondary' },
+            { label: opts.noLabel || 'Annuleren', class: 'secondary', onClick: opts.onNo },
             { label: opts.yesLabel || 'Bevestigen', class: opts.danger ? 'danger' : 'primary', onClick: onYes }
         ]});
         this._processModalQueue();
@@ -488,7 +488,7 @@ export const UI = {
         if(Store.state.manager && Store.state.manager.unemployed) {
             const L = [
                 {id:'jobmarket', i:'📋', l:'Vacatures'},
-                {id:'history', i:'📜', l:'Historie'},
+                {id:'history', i:'🏅', l:'Carrière'},
                 {id:'settings', i:'⚙️', l:'Instellingen'}
             ];
             L.forEach(x => {
@@ -514,7 +514,7 @@ export const UI = {
             {id:'club',i:'🏗️',l:'Faciliteiten'}, 
             {id:'sponsors',i:'🤝',l:'Sponsors'}, 
             {id:'finance',i:'📊',l:'Financiën'},
-            {id:'history',i:'📜',l:'Historie'},
+            {id:'history',i:'🏅',l:'Carrière'},
             {id:'news', i:'📰', l:'Nieuws'},
             {id:'settings', i:'⚙️', l:'Instellingen'}
         ];

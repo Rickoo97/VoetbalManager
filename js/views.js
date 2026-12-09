@@ -1,7 +1,8 @@
 import { Store } from './store.js';
 import { CONFIG } from './config.js';
 import { UTILS } from './utils.js';
-import { Engine } from './engine.js'; 
+import { Engine } from './engine.js';
+import { ACHIEVEMENTS } from './career.js'; 
 
 export const Views = {
     Welcome() {
@@ -111,6 +112,7 @@ export const Views = {
             <strong>Bestuur & Verwachting</strong>
             <span style="font-size:12px" class="muted">Doel: ${board.objective}</span>
         </div>
+        <div class="muted" style="font-size:11px; margin-bottom:6px">💶 ${board.financeObjective || "Seizoen afsluiten zonder schuld"}${Store.state.club.budget < 0 ? ' — <span style="color:#ef4444">nu in de rode cijfers!</span>' : ''}</div>
         <div style="background:#334155; height:10px; border-radius:5px; overflow:hidden; position:relative">
             <div style="background:${barColor}; width:${board.confidence}%; height:100%; transition: width 0.3s"></div>
         </div>
@@ -157,6 +159,8 @@ export const Views = {
         if(next) {
             const oppBadge = UTILS.getClubBadge(next.opponent.name, 36);
             const locTxt = next.isHome ? "🏟️ Thuis" : "🚌 Uit";
+            const derbyHtml = Engine.isDerby(next.opponent.id)
+                ? `<div style="display:inline-block; margin-top:6px; padding:3px 8px; border-radius:6px; background:rgba(239,68,68,0.15); color:#ef4444; font-size:12px; font-weight:bold">🔥 DERBY tegen je rivaal — dubbele sfeer${next.isHome ? ' en dubbele recette' : ''}!</div>` : "";
             const tacName = CONFIG.tactics[Store.state.club.tactic].name;
             // Scoutingrapport: speelstijl van de tegenstander + of jouw tactiek die counterde
             let oppStyleHtml = "";
@@ -178,6 +182,7 @@ export const Views = {
                         </div>
                         <div class="muted" style="font-size:12px; margin-top:4px">${locTxt} • Jouw tactiek: ${tacName}</div>
                         ${oppStyleHtml}
+                        ${derbyHtml}
                     </div>
                     <button class="secondary" data-nav-tab="fixtures" style="font-size:12px">📅 Programma</button>
                 </div>
@@ -898,14 +903,50 @@ export const Views = {
                     <td>Divisie ${h.division}</td>
                     <td># ${h.rank}</td>
                     <td>${h.points}</td>
-                    <td><span class="badge" style="background:${badgeColor}; color:#000">${h.result}</span></td>
+                    <td><span class="badge" style="background:${badgeColor}; color:#000">${h.result}</span>${h.objective === true ? ' ✅' : h.objective === false ? ' ❌' : ''}</td>
                     <td><strong>${cupTxt}</strong></td> 
                 </tr>`;
             });
             content = `<div class="card"><table><thead><tr><th>Seizoen</th><th>Club</th><th>Divisie</th><th>Pos</th><th>Pt</th><th>Res</th><th>Beker</th></tr></thead><tbody>${rows}</tbody></table></div>`;
         }
         
-        d.innerHTML = `<h2>🏆 Hall of Fame</h2>${content}`;
+        // --- MANAGERSPROFIEL & MIJLPALEN ---
+        const car = Engine.ensureCareer();
+        const st = car.stats;
+        const winPct = st.matches > 0 ? Math.round(st.wins / st.matches * 100) : 0;
+        const rival = Engine.getRival();
+        const rep = Store.state.manager ? Store.state.manager.reputation : 50;
+        const statBox = (label, val) => `<div style="text-align:center; padding:8px; background:var(--bg-body); border-radius:8px"><div class="muted" style="font-size:11px">${label}</div><div style="font-size:18px; font-weight:bold">${val}</div></div>`;
+        const profile = `<div class="card">
+            <h3 style="margin-top:0">👔 Managersprofiel</h3>
+            <div class="muted" style="font-size:12px; margin-bottom:10px">⭐ Reputatie ${rep}/100 (${Engine.reputationLabel(rep)}) • Clubs: ${car.clubs.length ? car.clubs.join(', ') : '-'}</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(90px, 1fr)); gap:8px">
+                ${statBox('Wedstrijden', st.matches)}
+                ${statBox('W / G / V', `${st.wins}/${st.draws}/${st.losses}`)}
+                ${statBox('Winst %', winPct + '%')}
+                ${statBox('Doelsaldo', `${st.goalsFor}-${st.goalsAgainst}`)}
+                ${statBox('Titels', st.titles)}
+                ${statBox('Promoties', st.promotions)}
+                ${statBox('Bekers', st.cups)}
+                ${statBox('Derby\'s (W/V)', `${st.derbyWins}/${st.derbyLosses}`)}
+                ${statBox('Ongeslagen reeks', st.bestUnbeaten)}
+                ${statBox('Doelen gehaald', st.objectivesMet)}
+            </div>
+            ${rival ? `<div style="margin-top:10px; font-size:13px">🔥 Huidige rivaal: <strong>${rival.name}</strong></div>` : ''}
+        </div>`;
+
+        const unlockedCount = ACHIEVEMENTS.filter(a => car.achievements[a.id]).length;
+        const achHtml = ACHIEVEMENTS.map(a => {
+            const got = car.achievements[a.id];
+            return `<div style="display:flex; gap:10px; align-items:center; padding:8px; border-radius:8px; background:var(--bg-body); ${got ? '' : 'opacity:0.45; filter:grayscale(1)'}">
+                <div style="font-size:24px">${got ? a.icon : '🔒'}</div>
+                <div><strong style="font-size:13px">${a.name}</strong><div class="muted" style="font-size:11px">${a.desc}${got ? ` • Seizoen ${got.season}` : ''}</div></div>
+            </div>`;
+        }).join("");
+        const achievements = `<div class="card"><h3 style="margin-top:0">🏅 Mijlpalen <span class="badge">${unlockedCount}/${ACHIEVEMENTS.length}</span></h3>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:8px">${achHtml}</div></div>`;
+
+        d.innerHTML = `<h2>🏆 Carrière & Hall of Fame</h2>${profile}${achievements}<h3>Seizoenen</h3>${content}`;
         return d;
     },
 

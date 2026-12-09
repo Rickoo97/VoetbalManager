@@ -168,6 +168,9 @@ export const Store = {
 
                 // 4a. Speelstijlen van AI-clubs (nieuw in 3.13)
                 if(hasComps) Engine.assignAIStyles(true);
+                // 4a2. Carrière/mijlpalen en rivaal (nieuw in 3.15)
+                Engine.ensureCareer();
+                if(hasComps && this.state.team && this.state.team.length > 0) Engine.assignRival();
 
                 // 4b. Opstelling: genereer automatisch als die nog niet bestaat
                 if(this.state.team && this.state.team.length > 0 && !this.state.lineup) {
@@ -231,6 +234,11 @@ export const Store = {
         Engine.generateAllSchedules();
         Engine.assignAIStyles();
         Engine.autoPickLineup();
+        this.state.career = null;
+        this.state.club.rivalId = null;
+        this.state.club.morale = 60;
+        Engine.ensureCareer();
+        Engine.assignRival(true);
         Engine.generateShirtSponsorOffers();
         Engine.generateStadiumSponsorOffers();
         Engine.initCupSeason();

@@ -1,7 +1,8 @@
 import { CONFIG } from './config.js';
 import { UTILS } from './utils.js';
 import { Store } from './store.js';
-import { UI } from './ui.js'; 
+import { UI } from './ui.js';
+import { CareerMethods } from './career.js'; 
 
 export const Engine = {
     generateSquad(n) { 
@@ -42,7 +43,8 @@ export const Engine = {
     // Richtwaarden: ovr 50 ≈ €2.150/wk, ovr 65 ≈ €5.100/wk, ovr 80 ≈ €10.100/wk, ovr 90 ≈ €14.900/wk.
     // Een gemiddelde selectie kost zo ±80-90% van de wekelijkse sponsor- en ticketinkomsten.
     calcWage(p) {
-        return Math.round(Math.pow(Math.max(1, p.ovr), CONFIG.economy.wageExponent) / CONFIG.economy.wageDivisor);
+        const base = Math.pow(Math.max(1, p.ovr), CONFIG.economy.wageExponent) / CONFIG.economy.wageDivisor;
+        return Math.round(base * (1 + (p.wageBonus || 0))); // wageBonus: opslag uit contractverlenging/eisen
     },
 
     isYouthTeam(name) {
@@ -319,7 +321,8 @@ createPlayer(posOverride, ageOverride) {
     },
 
     // Na elke eigen wedstrijd (competitie of beker): moraal en spelersvorm bijwerken
-    updateFormAndMorale(myGoals, theirGoals, oppStrength, events) {
+    updateFormAndMorale(myGoals, theirGoals, oppStrength, events, opts = {}) {
+        this.recordCareerMatch(myGoals, theirGoals, opts);
         const club = Store.state.club;
         if(club.morale === undefined) club.morale = 60;
         const myStr = this.calculatePlayerTeamStrength();
@@ -329,6 +332,7 @@ createPlayer(posOverride, ageOverride) {
         if(myGoals > theirGoals) delta = 7 + Math.max(0, Math.min(6, Math.round(underdog / 2)));
         else if(myGoals < theirGoals) delta = -7 + Math.max(0, Math.min(4, Math.round(underdog / 2)));
         else delta = underdog > 3 ? 3 : 0;
+        if(opts.derby) delta = Math.round(delta * 1.8); // derby's tellen dubbel voor de sfeer
         // Langzaam terug naar neutraal, zodat één wedstrijd niet alles bepaalt
         club.morale = Math.max(0, Math.min(100, Math.round(club.morale + delta + (60 - club.morale) * 0.1)));
 
@@ -897,6 +901,7 @@ createPlayer(posOverride, ageOverride) {
         if(Store.state.team.length >= 30) return UI.toast("Selectie is vol!");
         if(Store.state.club.budget < 5000) return UI.toast("Te weinig geld");
         Store.state.club.budget -= 5000;
+        p.academy = true;     // zelf opgeleid (voor de mijlpaal 'Eigen kweek')
         this.recalcPlayer(p); // echt salaris en marktwaarde zodra hij profvoetballer wordt
         p.contractYears = 3;
         Store.state.team.push(p); Store.state.youthAcademy.splice(idx, 1);
@@ -1026,7 +1031,8 @@ placeBid(id) {
                 
                 Store.state.club.budget -= cost;
                 p.contractYears += 2;
-                p.wage = newWage;
+                p.wageBonus = (p.wageBonus || 0) + 0.15; // blijft gelden, ook na training/ontwikkeling
+                this.recalcPlayer(p);
                 
                 Store.save();
                 UI.render();
@@ -1262,7 +1268,7 @@ playCupMatch() {
             msg = `VERLIES. (${res[0]}-${res[1]})`; 
         }
         // Vorm & moraal (strafschoppen tellen als gelijkspel)
-        this.updateFormAndMorale(res[0], res[1], opp.strength, matchData.events);
+        this.updateFormAndMorale(res[0], res[1], opp.strength, matchData.events, { cup: true });
         let roundName = "";
         if(day === 5) roundName = "1/8 Finale";
         if(day === 10) roundName = "Kwartfinale";
@@ -1304,6 +1310,9 @@ playCupMatch() {
             Store.state.club.budget += prize;
             if(roundName === "FINALE") {
                 c.inTournament = false;
+                const cs = this.ensureCareer().stats;
+                cs.cups++;
+                if(Store.state.club.division >= 3) cs.cupWinFromDiv3++;
                 if(Store.state.manager) Store.state.manager.reputation = Math.min(100, (Store.state.manager.reputation || 50) + 5);
                 UI.alert("🏆🏆🏆 Bekerwinnaar!", `Je wint de KNVB Beker!<br><br>Bonus: <strong>${UTILS.fmtMoney(prize)}</strong> en +5 reputatie`);
             } else {
@@ -1494,6 +1503,7 @@ processMatchday() {
                 Verkoop spelers of verlaag de salariskosten.`);
         } else if(Store.state.club.budget >= 0 && Store.state.club.inDebt) {
             Store.state.club.inDebt = false;
+            this.ensureCareer().stats.debtsCleared++;
             UI.toast("✅ Schulden afgelost — transferverbod opgeheven");
         }
 
@@ -1514,6 +1524,10 @@ processMatchday() {
         
         // 8. Nieuws genereren over deze speelronde
         this.generateNews();
+
+        // 8b. Clubgebeurtenissen en mijlpalen
+        this.maybeTriggerEvent();
+        this.checkAchievements();
 
         // 9. Blessures & schorsingen aftellen (na de wedstrijden van deze week)
         Store.state.team.forEach(p => {
@@ -1548,20 +1562,14 @@ processMatchday() {
     },
 
     determineObjective() {
-        const div = Store.state.club.division;
-        const ovr = this.calculatePlayerTeamStrength();
-        
-        // Simpele logica: Hoe goed is je team?
-        let objText = "Handhaven";
-        let objRank = 14; // Veilig
-        
-        if(ovr > 80) { objText = "Kampioen worden"; objRank = 1; }
-        else if(ovr > 70) { objText = "Promoveren / Top 3"; objRank = 3; }
-        else if(ovr > 60) { objText = "Linkerrijtje (Top 9)"; objRank = 9; }
-        
-        Store.state.board.objective = objText;
-        Store.state.board.objectiveRank = objRank;
-        Store.state.board.confidence = 80; // Reset vertrouwen bij nieuw seizoen
+        // Doel relatief aan de rest van je divisie (zie career.js)
+        const obj = this.computeObjective();
+        Store.state.board.objective = obj.text;
+        Store.state.board.objectiveRank = obj.rank;
+        Store.state.board.financeObjective = obj.finance;
+        // Startvertrouwen: hoger als je vorig seizoen je doelen haalde
+        Store.state.board.confidence = this._nextConfidence || 80;
+        this._nextConfidence = null;
     },
 
     updateBoardConfidence() {
@@ -1746,6 +1754,7 @@ processMatchday() {
         Store.state.club.budget = this.jobStartBudget(targetDiv);
         Store.state.club.inDebt = false;
         Store.state.club.morale = 60;
+        Store.state.club.rivalId = null;
         Store.state.club.facilities = { stadium: 1, training: 1, medical: 1 };
         Store.state.club.tactic = "neutral";
         Store.state.club.shirtSponsor = null;
@@ -1773,8 +1782,12 @@ processMatchday() {
         };
 
         Store.state.board.confidence = 80;
-        this.determineObjective();
         this.autoPickLineup();
+        this.determineObjective();
+        this.assignRival(true);
+        const car = this.ensureCareer();
+        if(!car.clubs.includes(target.name)) car.clubs.push(target.name);
+        this.checkAchievements();
 
         Store.state.ui.viewDivision = targetDiv;
         Store.state.manager.unemployed = false;
@@ -1805,7 +1818,8 @@ simulateRound(divNr, report) {
             if(h.id === Store.state.club.id) {
                 // Ticket inkomsten (alleen bij thuiswedstrijden)
                 // Schaalt met divisie (meer publiek) en stadionniveau
-                const inc = this.getTicketIncomeEstimate(Store.state.club.division, Store.state.club.facilities.stadium);
+                let inc = this.getTicketIncomeEstimate(Store.state.club.division, Store.state.club.facilities.stadium);
+                if(this.isDerby(a.id)) inc *= 2; // derby: uitverkocht stadion
                 Store.state.club.budget += inc;
                 if(report) { report.income += inc; report.breakdown.push({txt:"Tickets", amt:inc}); }
             }
@@ -1829,7 +1843,9 @@ simulateRound(divNr, report) {
 
                 const iAmHome = h.id === Store.state.club.id;
                 const [gh, ga] = matchData.score;
-                this.updateFormAndMorale(iAmHome ? gh : ga, iAmHome ? ga : gh, (iAmHome ? a : h).strength, matchData.events);
+                const derby = this.isDerby((iAmHome ? a : h).id);
+                if(derby) entry.derby = true;
+                this.updateFormAndMorale(iAmHome ? gh : ga, iAmHome ? ga : gh, (iAmHome ? a : h).strength, matchData.events, { derby });
             }
 
             this.applyResult(h, a, matchData);
@@ -2241,6 +2257,16 @@ endSeason() {
                     cup: cupResult
                 });
 
+                // 2b. Bestuursdoelen evalueren en carrièrestatistieken bijwerken
+                const evalRes = this.evaluateObjectives(myPos + 1);
+                msg += `<br>${evalRes.txt}`;
+                Store.state.history[Store.state.history.length - 1].objective = evalRes.metRank;
+                const car = this.ensureCareer();
+                car.stats.seasons++;
+                if(resTxt === "Kampioen") { car.stats.titles++; if(d === 1) car.stats.div1Titles++; }
+                if(car.seasonLosses === 0 && table[myPos].played > 0) car.stats.unbeatenSeasons++;
+                car.seasonLosses = 0;
+
                 // 3. Reputatie bijwerken op basis van het seizoensresultaat
                 if(resTxt === "Kampioen") this.adjustReputation(10);
                 else if(resTxt === "Promotie") this.adjustReputation(5);
@@ -2310,7 +2336,7 @@ endSeason() {
         const oldDiv = lastHist ? lastHist.division : 5; 
         const newDiv = Store.state.club.division;
         
-        if(newDiv < oldDiv) msg += "🎉 <strong>GEPROMOVEERD!</strong> Welkom in Divisie " + newDiv;
+        if(newDiv < oldDiv) { msg += "🎉 <strong>GEPROMOVEERD!</strong> Welkom in Divisie " + newDiv; this.ensureCareer().stats.promotions++; }
         else if(newDiv > oldDiv) msg += "😞 <strong>GEDEGRADEERD...</strong> Succes in Divisie " + newDiv;
         else msg += "Je blijft in Divisie " + newDiv;
 
@@ -2426,6 +2452,7 @@ endSeason() {
         // 5. Nieuw schema voor alle (herschikte) divisies
         this.generateAllSchedules();
         this.assignAIStyles(); // nieuwe speelstijlen voor het nieuwe seizoen
+        this.assignRival();    // nieuwe rivaal als je oude in een andere divisie speelt
         // Nieuw seizoen: moraal half terug naar neutraal, vorm op nul
         Store.state.club.morale = Math.round(60 + ((Store.state.club.morale ?? 60) - 60) / 2);
         Store.state.team.forEach(p => { p.form = 0; });
@@ -2440,3 +2467,6 @@ endSeason() {
         UI.render();
     },
 }
+
+// Bestuursdoelen, gebeurtenissen, derby's en mijlpalen (js/career.js)
+Object.assign(Engine, CareerMethods);
