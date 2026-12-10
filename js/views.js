@@ -12,7 +12,20 @@ export const Views = {
         const d=document.createElement('div'); d.className="card"; d.style.textAlign="center"; d.style.maxWidth="400px"; d.style.margin="100px auto";
         // Visuele upgrade: Een groot logo boven de titel
         const demoLogo = UTILS.getClubBadge("FC Start", 60);
-        d.innerHTML=`${demoLogo}<h1 style="margin-top:15px">${CONFIG.gameTitle}</h1><p class="muted">Start je carrière.</p><div style="margin:30px 0"><label style="display:block;margin-bottom:10px">Clubnaam</label><input type="text" id="inp-name" value="FC Breda" style="padding:10px;width:100%;border-radius:8px;border:1px solid #444;background:var(--bg-body);color:var(--text-main)"></div>
+        // Save-slots: andere carrières om verder te spelen, of een leeg slot voor een nieuw spel
+        const slots = Store.getSlotSummaries();
+        const slotHtml = `<div style="margin:24px 0 8px; text-align:left">
+            <label style="display:block;margin-bottom:8px; text-align:center">Save-slot</label>
+            <div class="slot-list">${slots.map(sl => sl.info
+                ? `<button type="button" class="slot-item" data-load-slot="${sl.slot}">
+                       ${UTILS.getClubBadge(sl.info.club, 32)}
+                       <span class="slot-text"><strong>Slot ${sl.slot}: ${UTILS.escapeHtml(sl.info.club)}</strong><span class="muted">Seizoen ${sl.info.season} · ${sl.info.unemployed ? 'werkloos' : UTILS.getLeagueShort(sl.info.division)} · week ${sl.info.day}</span></span>
+                       <span class="slot-action">Verder ▶</span></button>`
+                : `<button type="button" class="slot-item ${sl.current ? 'slot-current' : ''}" data-pick-slot="${sl.slot}">
+                       <span class="slot-empty">＋</span>
+                       <span class="slot-text"><strong>Slot ${sl.slot}: leeg</strong><span class="muted">${sl.current ? 'Nieuw spel komt hier' : 'Kies dit slot voor een nieuw spel'}</span></span></button>`).join('')}
+            </div></div>`;
+        d.innerHTML=`${demoLogo}<h1 style="margin-top:15px">${CONFIG.gameTitle}</h1><p class="muted">Start je carrière.</p>${slotHtml}<div style="margin:20px 0"><label style="display:block;margin-bottom:10px">Clubnaam</label><input type="text" id="inp-name" value="FC Breda" style="padding:10px;width:100%;border-radius:8px;border:1px solid #444;background:var(--bg-body);color:var(--text-main)"></div>
             <div style="margin:0 0 25px"><label style="display:block;margin-bottom:10px">Moeilijkheid</label>
                 <div class="mode-picker">${Object.entries(CONFIG.difficulties).map(([k, m]) => `
                     <button type="button" class="mode-option ${(UI_startMode() === k) ? 'mode-active' : ''}" data-start-mode="${k}">
@@ -906,8 +919,8 @@ export const Views = {
                 else if(h.result === "Ontslagen") badgeColor = "#f97316";
                 let cupTxt = h.cup || "-"; 
                 
-                rows += `<tr>
-                    <td>Seizoen ${h.season}</td>
+                rows += `<tr${h.review ? ` data-review-season="${h.season}" style="cursor:pointer" title="Bekijk het seizoensoverzicht"` : ''}>
+                    <td>Seizoen ${h.season}${h.review ? ' 📊' : ''}</td>
                     <td>${h.teamName || '-'}</td>
                     <td>Divisie ${h.division}</td>
                     <td># ${h.rank}</td>
@@ -972,6 +985,21 @@ export const Views = {
         d.innerHTML = `
         <h2>⚙️ Instellingen</h2>
         ${careerCard}
+        <div class="card">
+            <h3>💾 Save-slots</h3>
+            <p class="muted" style="font-size:13px">Je kunt drie carrières naast elkaar spelen. Je huidige spel wordt automatisch bewaard als je wisselt.</p>
+            <div class="slot-list">${Store.getSlotSummaries().map(sl => `
+                <div class="slot-item ${sl.current ? 'slot-current' : ''}" style="cursor:default">
+                    ${sl.info ? UTILS.getClubBadge(sl.info.club, 32) : '<span class="slot-empty">＋</span>'}
+                    <span class="slot-text"><strong>Slot ${sl.slot}${sl.info ? ': ' + UTILS.escapeHtml(sl.info.club) : ': leeg'}${sl.current ? ' (huidig)' : ''}</strong>
+                        <span class="muted">${sl.info ? `Seizoen ${sl.info.season} · ${sl.info.unemployed ? 'werkloos' : UTILS.getLeagueShort(sl.info.division)} · week ${sl.info.day}` : 'Nog geen spel'}</span></span>
+                    ${sl.current ? '' : `<span style="display:flex; gap:6px">
+                        <button class="${sl.info ? 'primary' : 'secondary'}" style="font-size:12px" data-load-slot="${sl.slot}">${sl.info ? 'Laden' : 'Nieuw spel'}</button>
+                        ${sl.info ? `<button class="danger" style="font-size:12px" data-delete-slot="${sl.slot}" aria-label="Wis slot ${sl.slot}">🗑️</button>` : ''}</span>`}
+                </div>`).join('')}
+            </div>
+        </div>
+
         <div class="card">
             <h3>💾 Save exporteren</h3>
             <p class="muted" style="font-size:13px">Genereer een save-code om je carrière over te zetten naar een ander apparaat (bijv. van PC naar telefoon), of als back-up.</p>

@@ -43,6 +43,26 @@ export const UI = {
         if(t.closest('#btn-reset')) { Store.reset(); return; }
         if(t.closest('#btn-theme-toggle')) { this.toggleTheme(); return; }
         if(t.closest('#btn-start')) { Store.startGame(document.getElementById("inp-name").value, this.startMode || 'easy'); return; }
+        const loadSlot = t.closest('[data-load-slot]');
+        if(loadSlot) { Store.switchSlot(parseInt(loadSlot.dataset.loadSlot, 10)); return; }
+        const pickSlot = t.closest('[data-pick-slot]');
+        if(pickSlot) {
+            const n = parseInt(pickSlot.dataset.pickSlot, 10);
+            if(n !== Store.currentSlot()) { localStorage.setItem("ovm_current_slot", String(n)); this.render(); }
+            return;
+        }
+        const delSlot = t.closest('[data-delete-slot]');
+        if(delSlot) {
+            const n = parseInt(delSlot.dataset.deleteSlot, 10);
+            this.confirm("🗑️ Slot wissen", `Weet je zeker dat je <strong>slot ${n}</strong> wilt wissen? Dit kan niet ongedaan gemaakt worden.`, () => Store.deleteSlot(n), { yesLabel: "Wissen", danger: true });
+            return;
+        }
+        const reviewBtn = t.closest('[data-review-season]');
+        if(reviewBtn) {
+            const h = (Store.state.history || []).find(x => String(x.season) === reviewBtn.dataset.reviewSeason && x.review);
+            if(h) Engine.showSeasonReview(h.review);
+            return;
+        }
         const modeBtn = t.closest('[data-start-mode]');
         if(modeBtn) {
             this.startMode = modeBtn.dataset.startMode;

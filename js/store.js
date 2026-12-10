@@ -42,7 +42,7 @@ export const Store = {
     },
 
     init() {
-        const saved = localStorage.getItem("ovm_save_v36");
+        const saved = localStorage.getItem(this.slotKey(this.currentSlot()));
         if (saved) {
             try {
                 const parsed = JSON.parse(saved);
@@ -255,6 +255,7 @@ export const Store = {
         this.state.club.morale = 60;
         Engine.ensureCareer();
         Engine.assignRival(true);
+        Engine.snapshotSeasonStart();
         Engine.resetSponsors(); // alle sponsorplekken leeg + aanbiedingen + reclameborden
         // Makkelijke modus: beste shirtsponsor-aanbieding meteen getekend, voor een heel seizoen
         if(diff.autoShirtSponsor && this.state.club.shirtSponsorOffers.length > 0) {
@@ -276,13 +277,59 @@ export const Store = {
     },
 
     save(showToast = false) { 
-        localStorage.setItem("ovm_save_v36", JSON.stringify(this.state)); 
+        // Nooit opslaan midden in een wedstrijd (rust): dan zou een herlaadactie de ronde half bewaren
+        if(Engine._pendingMatch) return;
+        try {
+            localStorage.setItem(this.slotKey(this.currentSlot()), JSON.stringify(this.state));
+        } catch(e) {
+            UI.toast("⚠️ Opslaan mislukt: de opslag van je browser is vol.");
+            return;
+        }
         if(showToast) UI.toast("Spel opgeslagen"); 
     },
     
     wipe() {
-        localStorage.removeItem("ovm_save_v36");
+        localStorage.removeItem(this.slotKey(this.currentSlot()));
         location.reload();
+    },
+
+    // --- SAVE-SLOTS (3 losse carrières) ---
+    // Slot 1 gebruikt de oude sleutel, zodat bestaande saves vanzelf in slot 1 staan.
+    SLOT_COUNT: 3,
+    slotKey(n) { return n === 1 ? "ovm_save_v36" : `ovm_save_v36_slot${n}`; },
+    currentSlot() {
+        const n = parseInt(localStorage.getItem("ovm_current_slot") || "1", 10);
+        return n >= 1 && n <= this.SLOT_COUNT ? n : 1;
+    },
+    getSlotSummaries() {
+        const out = [];
+        for(let n = 1; n <= this.SLOT_COUNT; n++) {
+            let info = null;
+            try {
+                const raw = localStorage.getItem(this.slotKey(n));
+                if(raw) {
+                    const s = JSON.parse(raw);
+                    if(s && s.club && Array.isArray(s.team) && s.team.length > 0) {
+                        info = { club: s.club.name, division: s.club.division, season: s.game ? s.game.season : 1, day: s.game ? s.game.day : 1,
+                                 mode: s.game ? s.game.mode : null, unemployed: !!(s.manager && s.manager.unemployed) };
+                    }
+                }
+            } catch(e) { info = null; }
+            out.push({ slot: n, info, current: n === this.currentSlot() });
+        }
+        return out;
+    },
+    // Wissel naar een ander slot (huidig spel wordt eerst bewaard)
+    switchSlot(n) {
+        if(n === this.currentSlot()) return;
+        if(this.state.team && this.state.team.length > 0) this.save();
+        localStorage.setItem("ovm_current_slot", String(n));
+        location.reload();
+    },
+    deleteSlot(n) {
+        localStorage.removeItem(this.slotKey(n));
+        if(n === this.currentSlot()) location.reload();
+        else UI.render();
     },
 
     // Save als tekst-code (voor overzetten naar een ander apparaat)
@@ -295,7 +342,7 @@ export const Store = {
             const json = decodeURIComponent(escape(atob((code || "").trim())));
             const parsed = JSON.parse(json);
             if(!parsed.club || !parsed.team) throw new Error("invalid save");
-            localStorage.setItem("ovm_save_v36", json);
+            localStorage.setItem(this.slotKey(this.currentSlot()), json);
             location.reload();
         } catch(e) {
             UI.toast("❌ Ongeldige save-code!");

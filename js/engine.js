@@ -1783,6 +1783,7 @@ processMatchday() {
         this.autoPickLineup();
         this.determineObjective();
         this.assignRival(true);
+        this.snapshotSeasonStart();
         const car = this.ensureCareer();
         if(!car.clubs.includes(target.name)) car.clubs.push(target.name);
         // Een half seizoen bij een nieuwe club telt niet als 'ongeslagen seizoen'
@@ -2366,6 +2367,10 @@ endSeason() {
                 }
             }
         }
+        // 3c-bis. Seizoensoverzicht (voordat topscorers en uitslagen worden gewist)
+        const review = this.buildSeasonReview();
+        if(review && Store.state.history && Store.state.history.length) Store.state.history[Store.state.history.length - 1].review = review;
+
         Store.state.topScorers = {};
 
         if(this._teamOfTheSeasonMsg) {
@@ -2475,7 +2480,9 @@ endSeason() {
         this.initCupSeason();
         this.determineObjective();
 
+        this.snapshotSeasonStart();
         UI.alert(`🏁 Seizoen ${Store.state.game.season - 1} afgelopen`, msg);
+        if(review) this.showSeasonReview(review);
         Store.save(); 
         UI.render();
     },

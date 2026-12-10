@@ -394,6 +394,26 @@ body.light-mode .ic-amber { color: #b45309; } body.light-mode .ic-green { color:
   .league-table .club-row span { font-size: 14px; }
 }
 
+/* --- SAVE-SLOTS --- */
+.slot-list { display: flex; flex-direction: column; gap: 8px; }
+.slot-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border-radius: 10px; text-align: left;
+  background: var(--bg-body); color: var(--text-main); border: 1px solid var(--border); cursor: pointer; font: inherit; }
+.slot-item.slot-current { border-color: var(--accent); background: var(--accent-soft); }
+.slot-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; font-size: 13px; }
+.slot-text .muted { font-size: 12px; }
+.slot-action { font-size: 12px; font-weight: 700; color: var(--accent-text); white-space: nowrap; }
+.slot-empty { width: 32px; height: 32px; border-radius: 50%; border: 2px dashed var(--border); display: inline-flex; align-items: center; justify-content: center; color: var(--text-muted); flex-shrink: 0; }
+
+/* --- SEIZOENSOVERZICHT --- */
+.season-review { text-align: left; }
+.review-hero { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+.review-club { font-family: var(--font-display); font-weight: 700; font-size: 20px; }
+.review-rank { font-family: var(--font-display); font-weight: 700; font-size: 34px; line-height: 1; }
+.review-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.review-tile { background: var(--bg-body); border-radius: 10px; padding: 10px; min-width: 0; }
+.review-value { font-family: var(--font-display); font-weight: 700; font-size: 20px; line-height: 1.15; margin-top: 2px; overflow-wrap: anywhere; }
+.review-ach { margin-top: 10px; font-size: 13px; }
+
 /* TOAST */
 .toast {
   position: fixed; bottom: 30px; right: 30px;
