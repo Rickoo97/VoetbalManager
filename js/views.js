@@ -241,7 +241,7 @@ export const Views = {
             const check = injured ? "🚑" : (tired ? "😮‍💨" : (isSel ? "✅" : "⬜"));
             let rowStyle = isSel ? "background:rgba(34,197,94,0.1)" : "";
             if(injured || tired) rowStyle = "opacity:0.5";
-            const face = UTILS.getPlayerFace(p.id); // VISUAL
+            const face = UTILS.getPlayerFace(p, 36, { club: Store.state.club.name });
             
             // Groeiruimte tot het potentieel (training stopt bij het plafond)
             const room = (p.potential !== undefined ? p.potential : p.ovr) - p.ovr;
@@ -432,7 +432,7 @@ export const Views = {
                  btnAction = `<button class="${btnClass} btn-list" data-id="${p.id}" style="font-size:10px; padding:4px 6px">${btnLabel}</button>`;
             }
 
-            const face = UTILS.getPlayerFace(p.id);
+            const face = UTILS.getPlayerFace(p, 38, { club: Store.state.club.name });
             const potentialTag = (p.potential && p.potential >= p.ovr + 10) ? ` <span title="Groot potentieel (${p.potential})" style="font-size:11px">🌟</span>` : "";
 
             h+=`<tr>
@@ -564,7 +564,7 @@ export const Views = {
             let c = known && p.ovr>=70 ? "color:#22c55e" : "";
             let min = Math.round(p.value * 0.9), max = Math.round(p.value * 1.3);
             if(!known) { const [lo, hi] = Engine.ratingRange(p); min = Math.round(lo * lo * 25 * 0.9); max = Math.round(hi * hi * 25 * 1.3); }
-            const face = UTILS.getPlayerFace(p.id);
+            const face = UTILS.getPlayerFace(p, 38, { club: p.fromClub || 'Vrije speler' });
             const potentialTag = (known && p.potential && p.potential >= p.ovr + 10) ? ` <span title="Groot potentieel" style="font-size:11px">🌟</span>` : "";
             marketHtml+=`<tr>
                 <td><span class="pill ${p.pos === 'K' ? 'pill-gk' : ''}">${p.pos}</span></td>
@@ -596,7 +596,7 @@ export const Views = {
         else {
             listHtml = `<table><thead><tr><th>Pos</th><th>Naam / scout</th><th>OVR</th><th>Actie</th></tr></thead><tbody>`;
             Store.state.youthAcademy.forEach(p => { 
-                const face = UTILS.getPlayerFace(p.id);
+                const face = UTILS.getPlayerFace(p, 38, { club: Store.state.club.name });
                 // Scoutingoordeel (A-D) i.p.v. het exacte potentieel: de scout kan zich vergissen
                 let potHtml;
                 if(p.scoutGrade) {

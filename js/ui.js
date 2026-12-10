@@ -492,7 +492,7 @@ export const UI = {
             rowsHtml += `
             <div class="player-select-row" data-pick-player="${p.id}" data-slot-key="${key}" data-slot-index="${index}" ${disabled}>
                 <div style="display:flex; align-items:center; gap:8px">
-                    ${UTILS.getPlayerFace(p.id, 26)}
+                    ${UTILS.getPlayerFace(p, 32, { club: Store.state.club.name })}
                     <div><strong>${p.flag || ''} ${p.name}</strong> <span class="pill" style="margin-left:4px">${p.pos}</span></div>
                 </div>
                 <div style="display:flex; align-items:center; gap:10px">${status} ${effHtml}</div>

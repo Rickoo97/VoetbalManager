@@ -2,6 +2,7 @@
 // Brons < 60, zilver 60-69, goud 70-79, elite 80+. Wordt gebruikt in de selectie
 // (kaartweergave) en bij het onthullen van een nieuwe speler (aankoop of jeugd).
 import { UTILS } from './utils.js';
+import { Store } from './store.js';
 
 const esc = (s) => UTILS.escapeHtml(s);
 
@@ -32,7 +33,7 @@ export const Cards = {
         const size = opts.size || 'md';
         const surname = String(p.name || '').split(' ').slice(-1)[0];
         const ovr = opts.ovrLabel || p.ovr;
-        const faceSize = size === 'lg' ? 64 : size === 'sm' ? 36 : 48;
+        const faceSize = size === 'lg' ? 76 : size === 'sm' ? 40 : 54;
         return `<div class="pcard pcard-${t} pcard-${size}" title="${esc(p.name)} — ${this.tierLabel(t)}">
             <div class="pc-top">
                 <div class="pc-ovr-block">
@@ -41,7 +42,7 @@ export const Cards = {
                     <div class="pc-flag">${p.flag || ''}</div>
                     <div class="pc-agebox">${p.age} jr</div>
                 </div>
-                <div class="pc-face">${UTILS.getPlayerFace(p.id, faceSize)}</div>
+                <div class="pc-face">${UTILS.getPlayerFace(p, faceSize, { club: opts.club || Store.state.club.name })}</div>
                 ${opts.badge ? `<div class="pc-badge">${opts.badge}</div>` : ''}
             </div>
             <div class="pc-name">${esc(surname)} ${this.formIcon(p.form)}</div>
