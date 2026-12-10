@@ -730,7 +730,7 @@ export const Views = {
         for(let i=1;i<=5;i++) c+=`<span class="chip ${v===i?'active':''}" onclick="Store.state.ui.viewDivision=${i};UI.render()">${UTILS.getLeagueShort(i)}</span>`; 
         c+="</div>"; 
         
-        let h=`<h2>Competitie</h2><div class="card">${c}<table><thead><tr><th>#</th><th>Club</th><th>G</th><th>W</th><th>G</th><th>V</th><th>DS</th><th>Pt</th></tr></thead><tbody>`; 
+        let h=`<h2>Competitie</h2><div class="card">${c}<table class="league-table"><thead><tr><th>#</th><th>Club</th><th>G</th><th>W</th><th>G</th><th>V</th><th>DS</th><th>Pt</th></tr></thead><tbody>`; 
         let t=[...Store.state.competitions[v]].sort((a,b)=>b.pts-a.pts||b.gd-a.gd); 
         
         t.forEach((x,i)=>{
@@ -739,13 +739,21 @@ export const Views = {
             if(v > 1 && i < 2) { rowClass += " promo"; }
             if(v < 5 && i >= t.length - 2) { rowClass += " rele"; }
 
-            // VISUAL UPDATE: Badge toevoegen
             const badge = UTILS.getClubBadge(x.name, 28);
             const gdColor = x.gd > 0 ? "color:#22c55e" : (x.gd < 0 ? "color:#ef4444" : "");
+            // Stijger/daler t.o.v. vorige speelronde
+            let move = '<span class="rank-move"></span>';
+            if(x.prevRank && x.played > 1) {
+                const delta = x.prevRank - (i + 1);
+                if(delta > 0) move = `<span class="rank-move up" title="${delta} plek${delta > 1 ? 'ken' : ''} gestegen">▲</span>`;
+                else if(delta < 0) move = `<span class="rank-move down" title="${-delta} plek${delta < -1 ? 'ken' : ''} gedaald">▼</span>`;
+            }
+            const isRival = x.id === Store.state.club.rivalId && v === Store.state.club.division;
+            const formDots = (x.form || []).map(f => `<span class="form-dot form-dot-${f}" title="${f === 'W' ? 'Winst' : f === 'V' ? 'Verlies' : 'Gelijk'}"></span>`).join('');
 
-            h+=`<tr class="${rowClass}">
-                <td>${i+1}</td>
-                <td><div class="club-row">${badge} <span>${x.name}</span></div></td>
+            h+=`<tr class="${rowClass}${isRival ? ' rival-row' : ''}">
+                <td><div class="rank-cell">${i+1}${move}</div></td>
+                <td><div class="club-row">${badge} <div style="min-width:0"><span>${UTILS.escapeHtml(x.name)}</span>${isRival ? ' <span class="rival-tag" title="Jouw rivaal">🔥</span>' : ''}${formDots ? `<div class="form-dots">${formDots}</div>` : ''}</div></div></td>
                 <td>${x.played}</td><td>${x.won}</td><td>${x.draw}</td><td>${x.lost}</td>
                 <td style="${gdColor}">${x.gd > 0 ? '+' : ''}${x.gd}</td>
                 <td><strong>${x.pts}</strong></td>
@@ -755,6 +763,7 @@ export const Views = {
         <div style="display:flex; gap:15px; margin-top:12px; font-size:11px" class="muted">
             ${v > 1 ? '<span><span class="legend-dot" style="background:#22c55e"></span> Promotie</span>' : ''}
             ${v < 5 ? '<span><span class="legend-dot" style="background:#ef4444"></span> Degradatie</span>' : ''}
+            <span>🔥 Rivaal</span><span><span class="form-dot form-dot-W"></span><span class="form-dot form-dot-G"></span><span class="form-dot form-dot-V"></span> Vorm</span>
         </div></div>`;
         d.innerHTML=h; 
         return d; 

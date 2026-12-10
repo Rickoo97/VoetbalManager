@@ -1494,6 +1494,11 @@ processMatchday() {
         }
 
         // 6. Simuleer competities (Div 1 t/m 5) volgens het schema
+        // Huidige posities onthouden, zodat de stand kan tonen wie stijgt of daalt
+        for(let div = 1; div <= 5; div++) {
+            [...(Store.state.competitions[div] || [])].sort((a, b) => b.pts - a.pts || b.gd - a.gd)
+                .forEach((t, i) => { t.prevRank = t.played > 0 ? i + 1 : null; });
+        }
         for(let div = 1; div <= 5; div++) this.simulateRound(div, report);
 
         // 6b. Sponsors: tevredenheid en winstbonussen (prestatiecontracten)
@@ -2184,6 +2189,13 @@ generateNews() {
         if(gh > ga) { h.won++; h.pts+=3; a.lost++; }
         else if(ga > gh) { a.won++; a.pts+=3; h.lost++; }
         else { h.draw++; h.pts++; a.draw++; a.pts++; } 
+
+        // Vorm (laatste 5) per club voor de competitietabel; nieuw seizoen = opnieuw beginnen
+        [[h, gh, ga], [a, ga, gh]].forEach(([t, f, ag]) => {
+            if(t.played === 1 || !Array.isArray(t.form)) t.form = [];
+            t.form.push(f > ag ? 'W' : f < ag ? 'V' : 'G');
+            if(t.form.length > 5) t.form.shift();
+        });
 
         this.recordGoals(resultObj.events, h, a);
     },

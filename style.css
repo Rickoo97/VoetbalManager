@@ -376,6 +376,24 @@ body.light-mode .ic-amber { color: #b45309; } body.light-mode .ic-green { color:
 .result-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
 .result-score { font-family: var(--font-display); font-weight: 700; font-size: 30px; padding: 0 6px; }
 
+/* --- COMPETITIETABEL --- */
+.rank-cell { display: flex; align-items: center; gap: 4px; font-family: var(--font-display); font-weight: 700; font-size: 15px; }
+.rank-move { display: inline-block; width: 10px; font-size: 9px; }
+.rank-move.up { color: #22c55e; } .rank-move.down { color: #ef4444; }
+.form-dots { display: flex; gap: 3px; margin-top: 3px; }
+.form-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #64748b; }
+.form-dot-W { background: #22c55e; } .form-dot-V { background: #ef4444; } .form-dot-G { background: #94a3b8; }
+.rival-row td:first-child { box-shadow: inset 3px 0 0 #ef4444; }
+.league-table td:last-child strong { font-family: var(--font-display); font-size: 17px; }
+@media (max-width: 600px) {
+  .card table.league-table { min-width: 0; width: 100%; }
+  .league-table th:nth-child(4), .league-table td:nth-child(4),
+  .league-table th:nth-child(5), .league-table td:nth-child(5),
+  .league-table th:nth-child(6), .league-table td:nth-child(6) { display: none; }
+  .league-table td, .league-table th { padding-left: 6px; padding-right: 6px; }
+  .league-table .club-row span { font-size: 14px; }
+}
+
 /* TOAST */
 .toast {
   position: fixed; bottom: 30px; right: 30px;
