@@ -1427,8 +1427,13 @@ playCupMatch() {
     },
 
 processMatchday(opts = {}) {
-        // Een wedstrijd staat nog in de rust: eerst die afmaken
-        if(this._pendingMatch) return;
+        // Een wedstrijd staat nog in de rust: eerst die afmaken. Vangnet: is het live-scherm
+        // er niet (meer), speel de tweede helft dan zonder wijzigingen af.
+        if(this._pendingMatch) {
+            const liveVisible = !!document.querySelector('.live-box') || (UI.modalQueue || []).some(m => m.liveMatch);
+            if(!liveVisible) this.finishPlayerMatch({});
+            return;
+        }
         // Rustbeslissingen alleen als de speler zelf op 'spelen' drukt (niet in tests/automatisch)
         this._interactive = !!opts.interactive && Store.state.ui.halftimeChoices !== false;
         // 0. Werkloos? Dan is er niks om te managen tot je een club kiest.
