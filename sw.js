@@ -16,6 +16,7 @@ const ASSETS = [
   'js/career.js',
   'js/sponsorship.js',
   'js/icons.js',
+  'js/cards.js',
   'fonts/barlow-condensed-latin-500-normal.woff2',
   'fonts/barlow-condensed-latin-600-normal.woff2',
   'fonts/barlow-condensed-latin-700-normal.woff2',

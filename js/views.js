@@ -3,6 +3,7 @@ import { CONFIG } from './config.js';
 import { UTILS } from './utils.js';
 import { Engine } from './engine.js';
 import { ACHIEVEMENTS } from './career.js';
+import { Cards } from './cards.js';
 
 // Gekozen modus op het startscherm (standaard: makkelijk)
 const UI_startMode = () => (window.UI && window.UI.startMode) || 'easy'; 
@@ -395,7 +396,12 @@ export const Views = {
 
     Squad() {
         const d=document.createElement('div');
-        let h=`<h2>Jouw Selectie</h2><div class="card"><table><thead><tr><th>Pos</th><th>Naam</th><th>OVR</th><th title="Aanval">AAN</th><th title="Verdediging">VER</th><th title="Snelheid">SNL</th><th>Status</th><th>Contract</th><th>Waarde</th><th>Actie</th></tr></thead><tbody>`;
+        const mode = Store.state.ui.squadView || 'list';
+        const toggle = `<div class="chips" style="margin-bottom:12px">
+            <span class="chip ${mode === 'list' ? 'active' : ''}" data-squad-view="list">☰ Lijst</span>
+            <span class="chip ${mode === 'cards' ? 'active' : ''}" data-squad-view="cards">⭐ Kaarten</span></div>`;
+        if(mode === 'cards') { d.innerHTML = `<h2>Jouw Selectie</h2>${toggle}${this._squadCards()}`; return d; }
+        let h=`<h2>Jouw Selectie</h2>${toggle}<div class="card"><table><thead><tr><th>Pos</th><th>Naam</th><th>OVR</th><th title="Aanval">AAN</th><th title="Verdediging">VER</th><th title="Snelheid">SNL</th><th>Status</th><th>Contract</th><th>Waarde</th><th>Actie</th></tr></thead><tbody>`;
         
         const l = Store.state.lineup || {};
         const inLineup = new Set([l.gk, ...(l.def||[]), ...(l.mid||[]), ...(l.att||[])].filter(Boolean));
@@ -449,6 +455,33 @@ export const Views = {
         });
         d.innerHTML=h+`</tbody></table><p class="muted" style="font-size:12px; margin-top:10px">* Spelers met nog 1 seizoen contract kun je verlengen. Contracten lopen af aan het einde van het seizoen. 🌟 = groot groeipotentieel.</p></div>`;
         return d;
+    },
+
+    // Selectie als spelerskaarten, gesorteerd per linie en rating
+    _squadCards() {
+        const l = Store.state.lineup || {};
+        const inLineup = new Set([l.gk, ...(l.def||[]), ...(l.mid||[]), ...(l.att||[])].filter(Boolean));
+        const order = { GK: 0, DEF: 1, MID: 2, ATT: 3 };
+        const groups = [['GK', 'Keepers'], ['DEF', 'Verdedigers'], ['MID', 'Middenvelders'], ['ATT', 'Aanvallers']];
+        const sorted = [...Store.state.team].sort((a, b) => order[Engine.getPosGroup(a.pos)] - order[Engine.getPosGroup(b.pos)] || b.ovr - a.ovr);
+        let html = '';
+        groups.forEach(([g, label]) => {
+            const ps = sorted.filter(p => Engine.getPosGroup(p.pos) === g);
+            if(!ps.length) return;
+            html += `<h3 style="margin:14px 0 8px">${label} <span class="badge">${ps.length}</span></h3><div class="pc-grid">`;
+            ps.forEach(p => {
+                const pendingSale = (Store.state.pendingSales || []).find(s => s.playerId === p.id);
+                let badge = inLineup.has(p.id) ? '<span class="pc-pill pc-pill-basis">Basis</span>' : '';
+                if(p.injuredWeeks > 0) badge = `<span class="pc-pill pc-pill-bad">🚑 ${p.injuredWeeks}</span>`;
+                else if(p.suspended > 0) badge = '<span class="pc-pill pc-pill-bad">🟥</span>';
+                if(pendingSale) badge = '<span class="pc-pill pc-pill-warn">Verkocht</span>';
+                const years = p.contractYears ?? 1;
+                const footer = `<span>${UTILS.fmtMoney(p.wage)}/wk</span><span style="${years <= 1 ? 'color:#ef4444;font-weight:700' : ''}">${years} szn</span>`;
+                html += Cards.render(p, { badge, footer });
+            });
+            html += `</div>`;
+        });
+        return html + `<p class="muted" style="font-size:12px; margin-top:12px">Brons &lt; 60 · Zilver 60-69 · Goud 70-79 · Elite 80+. Verkopen en verlengen doe je in de lijstweergave.</p>`;
     },
 
     TransferMarket() {

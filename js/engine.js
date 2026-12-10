@@ -3,7 +3,8 @@ import { UTILS } from './utils.js';
 import { Store } from './store.js';
 import { UI } from './ui.js';
 import { CareerMethods } from './career.js';
-import { SponsorMethods } from './sponsorship.js'; 
+import { SponsorMethods } from './sponsorship.js';
+import { Cards } from './cards.js'; 
 
 export const Engine = {
     generateSquad(n) { 
@@ -89,9 +90,11 @@ export const Engine = {
                     lines.push(`↩️ ${s.player.name} — selectie was vol, transfersom teruggestort`);
                 }
             });
+            const arrived = signings.filter(s => Store.state.team.includes(s.player)).map(s => s.player);
             Store.state.pendingSignings = [];
             this.validateLineup();
-            UI.alert("📥 Transferwindow open — aanwinsten gearriveerd!", lines.join("<br>"));
+            const cardsHtml = arrived.length ? `<div class="pc-grid pc-grid-sm" style="margin-top:12px">${arrived.map(pl => Cards.render(pl, { size: 'sm' })).join('')}</div>` : '';
+            UI.alert("📥 Transferwindow open — aanwinsten gearriveerd!", lines.join("<br>") + cardsHtml);
         }
 
         // Verkochte spelers vertrekken (het geld komt nu pas binnen)
@@ -911,7 +914,8 @@ createPlayer(posOverride, ageOverride) {
         this.recalcPlayer(p); // echt salaris en marktwaarde zodra hij profvoetballer wordt
         p.contractYears = 3;
         Store.state.team.push(p); Store.state.youthAcademy.splice(idx, 1);
-        Store.save(); UI.render(); UI.toast(`${p.name} getekend!`);
+        Store.save(); UI.render();
+        UI.alert("🎓 Eigen kweek!", Cards.revealHtml(p, `<strong>${p.name}</strong> tekent zijn eerste profcontract!`, `Scoutingoordeel: ${this.scoutGradeLabel ? this.scoutGradeLabel(p.scoutGrade) : '-'}`));
     },
 
     // Vaste vraagprijs per speler per seizoen (niet herrolbaar door opnieuw te bieden)
@@ -1005,7 +1009,7 @@ placeBid(id) {
                     Store.state.team.push(hydrated);
                     this.validateLineup();
                     Store.save(); UI.render(); 
-                    UI.alert("✅ Bod geaccepteerd!", `${welcomeMsg}<br><br><strong>${p.name}</strong> is speler van ${Store.state.club.name}.`);
+                    UI.alert("✅ Bod geaccepteerd!", Cards.revealHtml(hydrated, `<strong>${p.name}</strong> is speler van ${Store.state.club.name}!`, `${welcomeMsg}${this._scoutRevealNote ? this._scoutRevealNote(p, hydrated) : ''}`));
                 } else {
                     if(!Store.state.pendingSignings) Store.state.pendingSignings = [];
                     Store.state.pendingSignings.push({ player: hydrated, from: p.fromClub || "een andere club", fee: bid });

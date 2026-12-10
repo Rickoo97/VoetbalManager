@@ -57,6 +57,8 @@ export const UI = {
             this.confirm("🗑️ Slot wissen", `Weet je zeker dat je <strong>slot ${n}</strong> wilt wissen? Dit kan niet ongedaan gemaakt worden.`, () => Store.deleteSlot(n), { yesLabel: "Wissen", danger: true });
             return;
         }
+        const sqv = t.closest('[data-squad-view]');
+        if(sqv) { Store.state.ui.squadView = sqv.dataset.squadView; Store.save(); this.render(); return; }
         const reviewBtn = t.closest('[data-review-season]');
         if(reviewBtn) {
             const h = (Store.state.history || []).find(x => String(x.season) === reviewBtn.dataset.reviewSeason && x.review);
