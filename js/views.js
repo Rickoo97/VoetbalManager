@@ -644,9 +644,11 @@ export const Views = {
         const slots = Engine.getLineupSlots();
         const f = Engine.getFormation();
         const strength = Engine.calculatePlayerTeamStrength();
+        const club = Store.state.club.name;
+        const fitClass = (fit) => fit >= 0.97 ? 'fit-good' : fit >= 0.85 ? 'fit-ok' : 'fit-bad';
 
-        // Posities op het veld per linie (aanval boven)
-        const rows = { GK: 90, DEF: 70, MID: 45, ATT: 20 };
+        // Posities op het veld per linie (aanval boven); volgorde = links naar rechts
+        const rows = { GK: 89, DEF: 68, MID: 44, ATT: 18 };
         const rowCounts = { GK: 1, DEF: f.def, MID: f.mid, ATT: f.att };
         const rowIdx = { GK: 0, DEF: 0, MID: 0, ATT: 0 };
 
@@ -656,42 +658,54 @@ export const Views = {
             const x = ((i + 1) / (rowCounts[s.group] + 1)) * 100;
             const y = rows[s.group];
             const p = Store.state.team.find(t => t.id === s.id);
-            
-            let shirt, info;
+            let inner;
             if(p) {
-                const eff = Engine.effectiveOvr(p, s.group);
-                const outOfPos = eff < p.ovr;
-                const shirtClass = s.group === "GK" ? "shirt gk" : "shirt";
-                shirt = `<div class="${shirtClass}">${eff}</div>`;
-                const warn = outOfPos ? " ⚠️" : "";
-                info = `<div class="player-info">${p.name.split(" ").slice(-1)[0]} (${p.pos})${warn}</div>`;
+                const eff = Engine.effectiveOvr(p, s.group, s.role);
+                const fit = Engine.roleFit(p.pos, s.role);
+                inner = `<div class="pn-role">${s.role}</div>
+                    <div class="pn-avatar">${UTILS.getPlayerFace(p, 40, { club })}<span class="pn-ovr ${fitClass(fit)}" title="${p.pos} op ${s.role}: ${eff}${eff < p.ovr ? ` (van ${p.ovr})` : ''}">${eff}</span></div>
+                    <div class="player-info">${UTILS.escapeHtml(p.name.split(" ").slice(-1)[0])}${p.pos !== s.role ? ` <span class="pn-pos">${p.pos}</span>` : ''}</div>`;
             } else {
-                shirt = `<div class="shirt empty">?</div>`;
-                info = `<div class="player-info">Leeg</div>`;
+                inner = `<div class="pn-role">${s.role}</div><div class="pn-avatar pn-empty">+</div><div class="player-info">Leeg</div>`;
             }
-            
-            nodes += `<div class="player-node" data-slot-group="${s.group}" data-slot-key="${s.key}" data-slot-index="${s.index}" style="left:${x}%; top:${y}%">${shirt}${info}</div>`;
+            nodes += `<div class="player-node" data-slot-group="${s.group}" data-slot-key="${s.key}" data-slot-index="${s.index}" data-slot-role="${s.role}" ${p ? `data-drag-slot="${s.key}:${s.index}" data-drag-id="${p.id}"` : ''} style="left:${x}%; top:${y}%">${inner}</div>`;
         });
+
+        // Bank: beschikbare spelers om erin te slepen (of tik op een plek voor de lijst)
+        const inXI = new Set(slots.map(s => s.id).filter(Boolean));
+        const bench = Store.state.team.filter(p => !inXI.has(p.id))
+            .sort((a, b) => (Engine.isAvailable(b) - Engine.isAvailable(a)) || b.ovr - a.ovr);
+        const benchHtml = bench.map(p => {
+            const avail = Engine.isAvailable(p);
+            const st = p.injuredWeeks > 0 ? '🚑' : p.suspended > 0 ? '🟥' : '';
+            return `<div class="bench-chip ${avail ? '' : 'bench-off'}" ${avail ? `data-drag-bench="${p.id}" data-drag-id="${p.id}"` : ''}>
+                ${UTILS.getPlayerFace(p, 34, { club })}
+                <div class="bench-text"><strong>${UTILS.escapeHtml(p.name.split(" ").slice(-1)[0])}</strong><span>${p.pos} · ${p.ovr}${st ? ' ' + st : ''}</span></div>
+            </div>`;
+        }).join('');
 
         h += `
         <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px">
                 <div>
                     <h3 style="margin:0">Opstelling <span class="badge">${f.def}-${f.mid}-${f.att}</span></h3>
-                    <span class="muted" style="font-size:12px">Klik op een positie om een speler te kiezen. ⚠️ = uit positie (rating-verlies).</span>
+                    <span class="muted" style="font-size:12px">Sleep spelers om te wisselen, of tik op een plek. Kleur = hoe goed de positie past.</span>
                 </div>
                 <div style="display:flex; align-items:center; gap:12px">
-                    <div style="text-align:center"><div class="muted" style="font-size:10px; text-transform:uppercase">Elftal Rating</div><strong style="font-size:20px; color:var(--accent)">${strength}</strong></div>
+                    <div style="text-align:center"><div class="muted" style="font-size:10px; text-transform:uppercase">Elftal Rating</div><strong class="num" style="font-size:24px; color:var(--accent-text)">${strength}</strong></div>
                     <button class="secondary" id="btn-auto-lineup">✨ Auto-opstelling</button>
                 </div>
             </div>
-            <div class="pitch-container">
+            <div class="fit-legend"><span><i class="fit-dot fit-good"></i>eigen positie</span><span><i class="fit-dot fit-ok"></i>verwant</span><span><i class="fit-dot fit-bad"></i>uit positie</span></div>
+            <div class="pitch-container" id="pitch">
                 <div class="pitch-line center-line" style="width:100%; height:2px; top:50%; left:0; transform:none"></div>
                 <div class="pitch-line center-circle"></div>
                 <div class="pitch-line box-top"></div>
                 <div class="pitch-line box-bottom"></div>
                 ${nodes}
             </div>
+            <h3 style="margin:16px 0 8px">Bank <span class="badge">${bench.length}</span></h3>
+            <div class="bench-list" id="bench">${benchHtml || '<span class="muted">Geen wissels beschikbaar.</span>'}</div>
         </div>`;
 
         d.innerHTML = h;
