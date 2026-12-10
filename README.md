@@ -1,49 +1,116 @@
-# ⚽ Online Voetbal Manager — v3.6
+# ⚽ Online Voetbal Manager — v3.18
 
-Een snelle, moderne en minimalistische voetbalmanagement-sim die volledig in de browser draait.  
-Geen installaties, geen back-end, instant gameplay.
+Een snelle, moderne voetbalmanagement-sim die volledig in de browser draait.
+Geen installatie, geen back-end: je speelt meteen, ook offline en op je telefoon als app.
 
-[Demo (Netlify)](https://voetbalmanager.netlify.app/) · [Issues](../../issues) · [Project Board](../../projects)
-
----
-
-### 🚀 Update v3.6 (Stable Release)
-Deze versie focust op stabiliteit, visuele duidelijkheid en toernooi-logica.
-
-**Nieuw in deze update:**
-* 🏆 **KNVB Beker:** Speelbaar voor clubs uit Divisie 1, 2 en 3. Win de finale voor €250.000 bonus!
-* 📊 **Live Stand Indicator:** Groene lijnen (promotie) en rode lijnen (degradatie) direct zichtbaar in de tabel.
-* 🔄 **Smart Season Reset:** Na promotie/degradatie schakelt het spel automatisch naar de juiste divisie-tab.
-* 🛠️ **Bugfix:** Probleem verholpen waarbij statistieken (G/W/G/V) op `NaN` stonden bij een nieuw spel.
-* 🛠️ **Stabiliteit:** Verbeterde 'event delegation' waardoor knoppen niet meer vastlopen na veel klikken.
+[Speel de demo (Netlify)](https://voetbalmanager.netlify.app/) · [Issues](https://github.com/Rickoo97/VoetbalManager/issues) · [Pull requests](https://github.com/Rickoo97/VoetbalManager/pulls)
 
 ---
 
-### 🌟 Features
+## 🚀 Nieuw in v3.12 – v3.18
 
-#### 🧠 Management
-* **Volledige controle:** Beheer je selectie, opstelling en financiën.
-* **Realistische Competities:** 5 Divisies (Eredivisie, KKD, Div 3-5).
-* **Echte Data:** Divisie 1 & 2 bevatten echte clubnamen (seizoen '24/'25).
+* 🎨 **Nieuwe look:** de app neemt de kleuren van jouw club aan, gebruikt overal dezelfde iconen in plaats van emoji, sportieve cijfers en koppen (Barlow Condensed) en een dashboard dat draait om je volgende wedstrijd.
+* 🎚️ **Moeilijkheidsgraad:** kies bij een nieuw spel *Makkelijk* (€ 500.000 en een shirt- en stadionsponsor al getekend) of *Moeilijk* (€ 150.000, alles zelf regelen).
+* 🤝 **Sponsoring 2.0:** hoofd-, mouw- en rugsponsor, stadionnaam en tot 8 reclameborden. Je tenue en de lichtkrant in het stadion laten je sponsors echt zien.
+* 💸 **Strengere economie:** salarissen stijgen sterk met de rating. In de rode cijfers betaal je rente, krijg je een transferverbod en verlies je vertrouwen bij het bestuur.
+* 🔥 **Vorm & moraal:** winst geeft vertrouwen, verlies kost het. Spelersvorm telt mee in de opstelling.
+* 🧠 **Tactiek die telt:** elke tegenstander heeft een vaste speelstijl die je vooraf ziet. Kies de juiste counter.
+* 🎓 **Jeugdopleiding vernieuwd:** talenten groeien elk seizoen, scouts geven een cijfer van A tot D (en kunnen zich vergissen).
+* 🏆 **Beker vernieuwd:** premie per ronde, tegenstanders op jouw niveau, strafschoppen die afhangen van je keeper.
+* 📋 **Bestuur & gebeurtenissen:** doelen die passen bij je selectie, plus investeerders, schandalen, blessuregolven en spelers die opslag eisen.
+* 😈 **Derby's:** elke club heeft een rivaal (echte derby's waar dat kan), met dubbele sfeer en dubbele recette.
+* 🏅 **Carrière & mijlpalen:** je managersprofiel met statistieken en 20 mijlpalen om vrij te spelen.
+* 📱 **Mobiel & stabiliteit:** betere layout op de iPhone, grotere knoppen en een reeks bugfixes (onder meer oude saves, de transfermarkt en dubbele speelrondes).
 
-#### 💸 Transfermarkt & Economie
-* **Spelers Kopen:** Bied op spelers van de transferlijst.
-* **Spelers Verkopen:** Zet spelers op de lijst of wacht op biedingen van AI-clubs.
-* **Sponsors:** Kies uit lokale, nationale of wereldwijde sponsors (afhankelijk van je divisie).
-* **Onderhandelen:** AI-clubs accepteren of weigeren je biedingen op basis van marktwaarde.
+---
 
-#### 🏗️ Clubontwikkeling
-* **Faciliteiten:** Upgrade je Stadion, Trainingscomplex en Medische staf.
-* **Jeugdopleiding:** Scout jong talent (vereist Training Lvl 3) en promoot ze naar het eerste elftal.
-* **Tactiek:** Kies uit Aanvallend (4-3-3), Verdedigend (5-3-2) of Neutraal.
+## 🌟 Features
 
-#### ⚽ Wedstrijd Engine
-* **Simulatie:** Wedstrijden worden berekend op basis van teamsterkte, vorm, thuisvoordeel en tactiek.
-* **Seizoensverloop:** 34 speelrondes met automatische promotie en degradatie.
-* **Cup Mode:** Volledige bekercompetitie met knock-out rondes voor top-divisies.
+### 🧠 Management
+* **Selectie en opstelling:** stel je elftal samen of laat het automatisch kiezen. Spelers in vorm krijgen voorrang.
+* **Training:** train spelers tot hun (verborgen) potentieel. Jonge spelers groeien sneller, en na een training is een speler een week moe.
+* **Contracten:** verleng op tijd. Het dashboard waarschuwt voor aflopende contracten.
+* **Bestuur:** een sportief doel (promotie, bovenin, middenmoot of handhaven) en een financieel doel. Haal je ze, dan begin je het volgende seizoen met meer vertrouwen. Bij te weinig vertrouwen word je ontslagen en zoek je een nieuwe club.
+
+### ⚽ Competitie & wedstrijden
+* **5 divisies** met promotie en degradatie. Divisie 1 en 2 hebben echte clubnamen (seizoen '24/'25).
+* **Live-wedstrijden** met tijdlijn, doelpunten, kaarten en blessures, de stadionnaam en een lichtkrant met reclameborden.
+* **Wedstrijdengine:** teamsterkte, thuisvoordeel, moraal, spelersvorm en tactiek (4-3-3, 4-4-2, 5-3-2 met een steen-papier-schaar-effect).
+* **KNVB Beker** voor clubs uit Divisie 1–3, met premies per ronde en strafschoppenreeksen.
+* **Derby's** tegen je vaste rivaal.
+
+### 💸 Transfers & economie
+* **Transfermarkt:** het biedscherm toont marktwaarde, vraagprijs en het salaris na aankoop.
+* **Verkopen:** zet spelers op de transferlijst of accepteer biedingen van AI-clubs.
+* **Inkomsten:** sponsors, tickets (dubbel bij een derby), prijzengeld en bekerpremies.
+* **Uitgaven:** salarissen (de grootste post), onderhoud van faciliteiten en onverwachte kosten.
+
+### 🤝 Sponsoring
+| Plek | Opbrengst | Zichtbaar |
+|---|---|---|
+| 👕 Hoofdsponsor | 100% | Op de borst |
+| 💪 Mouwsponsor | ±25% | Op de mouw |
+| 🔙 Rugsponsor | ±20% | Onder het rugnummer |
+| 🏟️ Stadionnaam | groeit met je stadion | Boven het scorebord |
+| 📺 Reclameborden | per thuiswedstrijd, 2–8 borden | Lichtkrant in het stadion |
+
+* Kies per aanbod een **vast** contract of een **prestatiecontract** (lager vast bedrag plus bonussen bij winst, promotie en bekerwinst).
+* Merken hebben een branche en een niveau (lokaal → internationaal). Twee merken uit dezelfde branche gaan niet samen.
+* Tevreden sponsors verlengen met opslag; ontevreden sponsors vertrekken.
+
+### 🏗️ Clubontwikkeling
+* **Faciliteiten:** stadion (meer recette, een duurdere stadionnaam, meer reclameborden), trainingscomplex (meer groei, betere jeugd) en medische staf (minder en kortere blessures).
+* **Jeugdopleiding:** scout talent vanaf trainingsniveau 3, volg ze een paar seizoenen en schuif ze op tijd door. Op 20 jaar vertrekken ze.
+
+### 🏅 Carrière
+* Managersprofiel met wedstrijden, winstpercentage, titels, promoties, bekers en je derby-record.
+* 20 mijlpalen, zoals *Derbyheld*, *Reuzendoder*, *Ongeslagen seizoen* en *Eigen kweek*.
+
+### 📱 Overig
+* **PWA:** installeer het spel als app op je telefoon of computer; het werkt ook offline.
+* **Opslaan:** automatisch in je browser. Met een save-code kun je je spel exporteren en op een ander apparaat inladen.
+* **Licht en donker thema.**
+
+---
+
+## 🛠️ Lokaal draaien
+
+Het spel gebruikt ES-modules en een service worker, en werkt daarom niet via `file://`. Start een simpele webserver in de projectmap:
+
+```bash
+python3 -m http.server 8000
+# of
+npx serve .
+```
+
+Open daarna `http://localhost:8000`.
+
+## 📁 Projectstructuur
+
+| Bestand | Inhoud |
+|---|---|
+| `index.html` | Pagina, menu en laden van de modules |
+| `style.css` | Opmaak, inclusief het mobiele ontwerp |
+| `sw.js` | Service worker voor offline spelen |
+| `js/config.js` | Alle instellingen: versie, economie, sponsors, merken, moeilijkheid, derby's |
+| `js/engine.js` | De spelregels: wedstrijden, seizoen, transfers, training en financiën |
+| `js/career.js` | Bestuursdoelen, gebeurtenissen, derby's en mijlpalen |
+| `js/sponsorship.js` | Sponsorplekken, reclameborden, contracten en het tenue |
+| `js/store.js` | Opslaan, laden en het omzetten van oude saves |
+| `js/ui.js` | Navigatie, meldingen en de live-wedstrijd |
+| `js/views.js` | Alle schermen |
+| `js/utils.js` | Hulpfuncties (geld, logo's, shuffle) |
+| `js/icons.js` | Iconenset (Tabler Icons, MIT) die emoji in de interface vervangt |
+| `fonts/` | Barlow Condensed (SIL Open Font License), lokaal voor offline gebruik |
+
+**Balans aanpassen?** De belangrijkste knoppen staan in `js/config.js`: `economy` (salarissen en rente), `sponsorSlots`, `boards`, `cupPrizes`, `difficulties` en `eventChance`.
+
+**Nieuw JavaScript-bestand of lettertype?** Voeg het ook toe aan de lijst in `sw.js`, anders werkt het niet offline.
+
+**Nieuw icoon nodig?** Gebruik gewoon een emoji in de tekst: als die in `EMOJI_ICONS` (`js/icons.js`) staat, wordt hij automatisch een icoon.
 
 ---
 
 📧 Credits
 
-Gemaakt door Rick Dekker & AI assistant.
+Gemaakt door Rick Dekker & AI-assistent.
