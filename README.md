@@ -1,4 +1,4 @@
-# ⚽ Online Voetbal Manager — v3.17
+# ⚽ Online Voetbal Manager — v3.18
 
 Een snelle, moderne voetbalmanagement-sim die volledig in de browser draait.
 Geen installatie, geen back-end: je speelt meteen, ook offline en op je telefoon als app.
@@ -7,8 +7,9 @@ Geen installatie, geen back-end: je speelt meteen, ook offline en op je telefoon
 
 ---
 
-## 🚀 Nieuw in v3.12 – v3.17
+## 🚀 Nieuw in v3.12 – v3.18
 
+* 🎨 **Nieuwe look:** de app neemt de kleuren van jouw club aan, gebruikt overal dezelfde iconen in plaats van emoji, sportieve cijfers en koppen (Barlow Condensed) en een dashboard dat draait om je volgende wedstrijd.
 * 🎚️ **Moeilijkheidsgraad:** kies bij een nieuw spel *Makkelijk* (€ 500.000 en een shirt- en stadionsponsor al getekend) of *Moeilijk* (€ 150.000, alles zelf regelen).
 * 🤝 **Sponsoring 2.0:** hoofd-, mouw- en rugsponsor, stadionnaam en tot 8 reclameborden. Je tenue en de lichtkrant in het stadion laten je sponsors echt zien.
 * 💸 **Strengere economie:** salarissen stijgen sterk met de rating. In de rode cijfers betaal je rente, krijg je een transferverbod en verlies je vertrouwen bij het bestuur.
@@ -99,10 +100,14 @@ Open daarna `http://localhost:8000`.
 | `js/ui.js` | Navigatie, meldingen en de live-wedstrijd |
 | `js/views.js` | Alle schermen |
 | `js/utils.js` | Hulpfuncties (geld, logo's, shuffle) |
+| `js/icons.js` | Iconenset (Tabler Icons, MIT) die emoji in de interface vervangt |
+| `fonts/` | Barlow Condensed (SIL Open Font License), lokaal voor offline gebruik |
 
 **Balans aanpassen?** De belangrijkste knoppen staan in `js/config.js`: `economy` (salarissen en rente), `sponsorSlots`, `boards`, `cupPrizes`, `difficulties` en `eventChance`.
 
-**Nieuw JavaScript-bestand?** Voeg het ook toe aan de lijst in `sw.js`, anders werkt het niet offline.
+**Nieuw JavaScript-bestand of lettertype?** Voeg het ook toe aan de lijst in `sw.js`, anders werkt het niet offline.
+
+**Nieuw icoon nodig?** Gebruik gewoon een emoji in de tekst: als die in `EMOJI_ICONS` (`js/icons.js`) staat, wordt hij automatisch een icoon.
 
 ---
 
