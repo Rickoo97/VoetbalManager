@@ -83,169 +83,112 @@ export const Views = {
     },
 
     Dashboard() {
-        const d=document.createElement('div');
-        
-        // 1. Meldingen
-        const offersLen = Store.state.incomingOffers.length;
-        let offersHtml = offersLen > 0 ? `<div class="card" style="background:rgba(34,197,94,0.1); border-color:#22c55e"><strong>🚨 Je hebt ${offersLen} bod(en)!</strong><br><span style="font-size:13px">Ga naar Transfermarkt.</span></div>` : "";
+        const d = document.createElement('div');
+        const S = Store.state, c = S.club;
+        const esc = UTILS.escapeHtml;
+        Engine.ensureSponsorState();
 
-        const pendingCount = (Store.state.pendingSignings || []).length + (Store.state.pendingSales || []).length;
-        let pendingHtml = "";
-        if(pendingCount > 0 && !Engine.isTransferWindowOpen()) {
-            pendingHtml = `<div class="card" style="background:rgba(251,191,36,0.1); border-color:#fbbf24">⏳ <strong>${pendingCount} lopende transfer(s)</strong><br><span style="font-size:13px">Worden officieel zodra ${Engine.nextWindowLabel()} begint.</span></div>`;
-        }
-        
-        // Waarschuwing: aflopende contracten (vertrekken aan het einde van het seizoen)
-        const expiring = Store.state.team.filter(p => p.contractYears <= 1 && !Engine.hasPendingSale(p.id));
-        const contractHtml = expiring.length > 0 && Store.state.game.day >= 10
-            ? `<div class="card" style="background:rgba(250,204,21,0.08); border-color:#facc15; font-size:13px">📝 <strong>${expiring.length} speler${expiring.length > 1 ? 's' : ''} met aflopend contract</strong> — ze vertrekken na dit seizoen als je niet verlengt: ${expiring.slice(0, 5).map(p => p.name).join(", ")}${expiring.length > 5 ? " …" : ""}</div>` : "";
-        const shirtSp = Store.state.club.shirtSponsor;
-        const stadiumSp = Store.state.club.stadiumSponsor;
-        let sponsorHtml = "";
-        if(!shirtSp && !stadiumSp) {
-            sponsorHtml = `<div class="card" style="background:rgba(239, 68, 68, 0.1); border-color:#ef4444">⚠️ <strong>Geen sponsors!</strong> Ga snel naar Sponsors om deals te sluiten.</div>`;
-        } else {
-            Engine.ensureSponsorState();
-            const esc = UTILS.escapeHtml;
-            const slotLine = (t) => { const sl = CONFIG.sponsorSlots[t]; const sp = Engine.getSponsor(t);
-                return sp ? `${sl.icon} ${esc(sp.brand || sp.name)}` : `<span style="color:#f97316">${sl.icon} ${sl.short.toLowerCase()} vrij</span>`; };
-            const c = Store.state.club;
-            const freeBoards = Engine.getBoardSlots() - c.boards.length;
-            sponsorHtml = `<div class="card" style="background:rgba(34,197,94,0.08); border-color:#22c55e; display:flex; gap:12px; align-items:center">
-                <div style="flex-shrink:0">${Engine.renderKit('front', { size: 64 })}</div>
-                <div style="font-size:13px; line-height:1.6">
-                    🏟️ <strong>${esc(Engine.getStadiumName())}</strong><br>
-                    ${['shirt', 'sleeve', 'back'].map(slotLine).join(' • ')}<br>
-                    📺 ${c.boards.length}/${Engine.getBoardSlots()} reclameborden${freeBoards > 0 ? ` <span class="muted">(${freeBoards} vrij)</span>` : ''}
-                    • <span class="muted">±${UTILS.fmtMoney(Engine.totalSponsorIncomePerWeek())}/wk</span>
-                </div>
-            </div>`;
-        }
-
-        const board = Store.state.board || { confidence: 80, objective: "Geen" };
-    
-    // Kleur bepalen: Groen, Oranje of Rood
-    let barColor = "#22c55e"; // Groen
-    if(board.confidence < 50) barColor = "#facc15"; // Geel
-    if(board.confidence < 25) barColor = "#ef4444"; // Rood
-
-    const rep = Store.state.manager ? Store.state.manager.reputation : 50;
-    const boardHtml = `
-    <div class="card">
-        <div style="display:flex; justify-content:space-between; margin-bottom:5px">
-            <strong>Bestuur & Verwachting</strong>
-            <span style="font-size:12px" class="muted">Doel: ${board.objective}</span>
-        </div>
-        <div class="muted" style="font-size:11px; margin-bottom:6px">💶 ${board.financeObjective || "Seizoen afsluiten zonder schuld"}${Store.state.club.budget < 0 ? ' — <span style="color:#ef4444">nu in de rode cijfers!</span>' : ''}</div>
-        <div style="background:#334155; height:10px; border-radius:5px; overflow:hidden; position:relative">
-            <div style="background:${barColor}; width:${board.confidence}%; height:100%; transition: width 0.3s"></div>
-        </div>
-        <div style="display:flex; justify-content:space-between; margin-top:3px">
-        <span style="font-size:11px" class="muted">⭐ Reputatie: ${rep}/100 (${Engine.reputationLabel(rep)})</span>
-        <span style="font-size:11px; color:${barColor}">Vertrouwen: ${board.confidence}%</span>
-        </div>
-    </div>`;
-        
-            // 2. Stats Grid (Responsive)
-        const elevenRating = Engine.calculatePlayerTeamStrength();
-        
-        // Vorm: laatste 5 wedstrijden (W/G/V)
-        const myName = Store.state.club.name;
-        const last5 = (Store.state.seasonResults || []).slice(-5);
-        let formHtml = "";
-        if(last5.length > 0) {
-            formHtml = `<div style="display:flex; gap:4px; justify-content:center; margin-top:4px">`;
-            last5.forEach(r => {
-                const my = r.home === myName ? r.score[0] : r.score[1];
-                const opp = r.home === myName ? r.score[1] : r.score[0];
-                let cls = "form-d", letter = "G";
-                if(my > opp) { cls = "form-w"; letter = "W"; }
-                else if(my < opp) { cls = "form-l"; letter = "V"; }
-                formHtml += `<span class="form-chip ${cls}">${letter}</span>`;
-            });
-            formHtml += `</div>`;
-        } else {
-            formHtml = `<div class="muted" style="font-size:11px; margin-top:6px">Nog geen duels</div>`;
-        }
-        
-        const statsGrid = `
-        <div class="responsive-grid">
-            <div class="card" style="margin:0; text-align:center"><div class="muted">Elftal Rating</div><div style="font-size:24px; font-weight:bold; color:#22c55e">${elevenRating}</div></div>
-            <div class="card" style="margin:0; text-align:center"><div class="muted">Vorm</div>${formHtml}</div>
-            <div class="card" style="margin:0; text-align:center"><div class="muted">Moraal</div><div style="font-size:18px; font-weight:bold; margin-top:4px">${Engine.getMoraleLabel(Store.state.club.morale ?? 60)}</div><div class="muted" style="font-size:11px">${Engine.getMoraleBonus() >= 0 ? '+' : ''}${Engine.getMoraleBonus()} teamsterkte</div></div>
-            <div class="card" style="margin:0; text-align:center"><div class="muted">Selectie</div><div style="font-size:24px; font-weight:bold">${Store.state.team.length}</div></div>
-            <div class="card" style="margin:0; text-align:center"><div class="muted">Stadion</div><div style="font-size:24px; font-weight:bold">Lvl ${Store.state.club.facilities.stadium}</div></div>
-        </div>`;
-
-        // 3. Volgende wedstrijd (uit het schema)
-        let nextHtml = "";
+        // ---------- 1. HERO: de volgende wedstrijd ----------
         const next = Engine.getMyNextMatch();
+        const cupToday = S.cup && S.cup.inTournament && S.cup.nextRound === S.game.day;
+        let hero;
         if(next) {
-            const oppBadge = UTILS.getClubBadge(next.opponent.name, 36);
-            const locTxt = next.isHome ? "🏟️ Thuis" : "🚌 Uit";
-            const derbyHtml = Engine.isDerby(next.opponent.id)
-                ? `<div style="display:inline-block; margin-top:6px; padding:3px 8px; border-radius:6px; background:rgba(239,68,68,0.15); color:#ef4444; font-size:12px; font-weight:bold">🔥 DERBY tegen je rivaal — dubbele sfeer${next.isHome ? ' en dubbele recette' : ''}!</div>` : "";
-            const tacName = CONFIG.tactics[Store.state.club.tactic].name;
-            // Scoutingrapport: speelstijl van de tegenstander + of jouw tactiek die counterde
-            let oppStyleHtml = "";
+            const me = { name: c.name, sub: 'Jij' };
+            const opp = { name: next.opponent.name, sub: '' };
+            const oppRank = [...(S.competitions[c.division] || [])].sort((a, b) => b.pts - a.pts || b.gd - a.gd).findIndex(t => t.id === next.opponent.id) + 1;
+            opp.sub = oppRank > 0 && S.game.day > 1 ? `${oppRank}e in de stand` : 'Tegenstander';
+            const left = next.isHome ? me : opp, right = next.isHome ? opp : me;
+            const team = t => `<div class="hero-team">${UTILS.getClubBadge(t.name, 56)}<div class="hero-team-name">${esc(t.name)}</div><div class="hero-team-sub">${t.sub}</div></div>`;
+            const derby = Engine.isDerby(next.opponent.id);
+            const stadium = next.isHome ? Engine.getStadiumName() : Engine.getStadiumName(next.opponent.name);
+            const tacName = CONFIG.tactics[c.tactic].name;
+            let scout = '';
             const oppStyle = next.opponent.style;
             if(oppStyle && CONFIG.tactics[oppStyle]) {
-                const b = Engine.getTacticBonus(Store.state.club.tactic, oppStyle);
-                const verdict = b > 0 ? `<span style="color:#22c55e">✅ Jouw tactiek is hier sterk tegen</span>`
-                              : b < 0 ? `<span style="color:#ef4444">❌ Jouw tactiek is hier zwak tegen</span>`
-                              : `<span>⚖️ Gelijkwaardig</span>`;
-                oppStyleHtml = `<div style="font-size:12px; margin-top:4px">🔎 Tegenstander speelt <strong>${CONFIG.tactics[oppStyle].name}</strong> • ${verdict}</div>`;
+                const b = Engine.getTacticBonus(c.tactic, oppStyle);
+                const verdict = b > 0 ? `<span style="color:#22c55e">✅ jouw tactiek is hier sterk tegen</span>`
+                              : b < 0 ? `<span style="color:#ef4444">❌ jouw tactiek is hier zwak tegen</span>`
+                              : `<span>⚖️ gelijkwaardig</span>`;
+                scout = `<div>🔎 Tegenstander speelt <strong>${CONFIG.tactics[oppStyle].name}</strong> — ${verdict}</div>`;
             }
-            nextHtml = `
-            <div class="card">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px">
-                    <div>
-                        <div class="muted" style="font-size:11px; text-transform:uppercase; letter-spacing:0.5px">Volgende wedstrijd — Speeldag ${next.day}</div>
-                        <div style="display:flex; align-items:center; gap:10px; margin-top:8px; font-size:17px; font-weight:bold">
-                            ${oppBadge} ${next.opponent.name}
-                        </div>
-                        <div class="muted" style="font-size:12px; margin-top:4px">${locTxt} • Jouw tactiek: ${tacName}</div>
-                        ${oppStyleHtml}
-                        ${derbyHtml}
-                    </div>
-                    <button class="secondary" data-nav-tab="fixtures" style="font-size:12px">📅 Programma</button>
+            hero = `<div class="hero-match">
+                <div class="hero-top">
+                    <span>Speelronde ${next.day} · ${UTILS.getLeagueName(c.division)}</span>
+                    <span style="display:flex; gap:6px">${derby ? `<span class="hero-tag derby">🔥 Derby</span>` : ''}${cupToday ? `<span class="hero-tag cup">🏆 + Beker</span>` : ''}</span>
                 </div>
+                <div class="hero-teams">${team(left)}<div class="hero-vs">VS</div>${team(right)}</div>
+                <div class="hero-info">
+                    <div>🏟️ <strong>${esc(stadium)}</strong> · ${next.isHome ? 'thuis' : 'uit'}${derby && next.isHome ? ' · dubbele recette' : ''}</div>
+                    ${scout}
+                    <div>📋 Jouw tactiek: <strong>${tacName}</strong> · <a href="#" data-nav-tab="tactics" style="color:var(--accent-text)">wijzigen</a></div>
+                </div>
+                <button class="primary hero-play" data-play-match>▶ Speel wedstrijd</button>
+            </div>`;
+        } else {
+            hero = `<div class="hero-match" style="text-align:center">
+                <div class="hero-top" style="justify-content:center">Einde van het seizoen</div>
+                <div class="hero-team-name" style="margin:14px 0 6px; font-size:22px">🏁 Alle wedstrijden zijn gespeeld</div>
+                <div class="hero-info">Speel door voor de eindstand, promotie/degradatie en het nieuwe seizoen.</div>
+                <button class="primary hero-play" data-play-match>▶ Seizoen afsluiten</button>
             </div>`;
         }
 
-        // 4. Laatste Resultaat met Visuals
-        const r = Store.state.results.find(x=>x.isYou);
-        let resHTML = `<p class="muted">Nog geen wedstrijd gespeeld.</p>`;
-        
+        // ---------- 2. MELDINGEN (compact) ----------
+        const alerts = [];
+        const offersLen = S.incomingOffers.length;
+        if(offersLen > 0) alerts.push(`<div class="alert-row good" data-nav-tab="transfers">🚨 <span><strong>${offersLen} bod${offersLen > 1 ? 'en' : ''}</strong> op je spelers — bekijk de transfermarkt</span></div>`);
+        const pendingCount = (S.pendingSignings || []).length + (S.pendingSales || []).length;
+        if(pendingCount > 0 && !Engine.isTransferWindowOpen()) alerts.push(`<div class="alert-row warn">⏳ <span><strong>${pendingCount} lopende transfer${pendingCount > 1 ? 's' : ''}</strong> — officieel zodra ${Engine.nextWindowLabel()} begint</span></div>`);
+        if(c.budget < 0) alerts.push(`<div class="alert-row bad" data-nav-tab="finance">🔴 <span><strong>In de rode cijfers</strong> — rente, transferverbod en minder vertrouwen</span></div>`);
+        const freeSlots = ['shirt', 'sleeve', 'back', 'stadium'].filter(t => !Engine.getSponsor(t));
+        if(freeSlots.length === 4) alerts.push(`<div class="alert-row bad" data-nav-tab="sponsors">⚠️ <span><strong>Geen sponsors!</strong> Sluit snel deals bij Sponsors</span></div>`);
+        else if(freeSlots.length > 0) alerts.push(`<div class="alert-row info" data-nav-tab="sponsors">🤝 <span>${(s => s.charAt(0).toUpperCase() + s.slice(1))(freeSlots.map(t => CONFIG.sponsorSlots[t].short.toLowerCase()).join(', '))} nog vrij</span></div>`);
+        const expiring = S.team.filter(p => p.contractYears <= 1 && !Engine.hasPendingSale(p.id));
+        if(expiring.length > 0 && S.game.day >= 10) alerts.push(`<div class="alert-row warn" data-nav-tab="squad">📝 <span><strong>${expiring.length} aflopend${expiring.length > 1 ? 'e contracten' : ' contract'}</strong>: ${expiring.slice(0, 3).map(p => esc(p.name)).join(', ')}${expiring.length > 3 ? ' …' : ''}</span></div>`);
+        const alertsHtml = alerts.length ? `<div class="alert-list">${alerts.join('')}</div>` : '';
+
+        // ---------- 3. TEGELS ----------
+        const rating = Engine.calculatePlayerTeamStrength();
+        const myName = c.name;
+        const last5 = (S.seasonResults || []).slice(-5);
+        const formHtml = last5.length ? `<div style="display:flex; gap:4px; margin-top:8px">${last5.map(r => {
+            const my = r.home === myName ? r.score[0] : r.score[1], op = r.home === myName ? r.score[1] : r.score[0];
+            const [cls, l] = my > op ? ['form-w', 'W'] : my < op ? ['form-l', 'V'] : ['form-d', 'G'];
+            return `<span class="form-chip ${cls}">${l}</span>`; }).join('')}</div>` : `<div class="tile-sub" style="margin-top:8px">Nog geen duels</div>`;
+        const board = S.board || { confidence: 80, objective: 'Geen' };
+        const confCol = board.confidence < 25 ? '#ef4444' : board.confidence < 50 ? '#facc15' : '#22c55e';
+        const mb = Engine.getMoraleBonus();
+        const tiles = `<div class="tile-grid">
+            <div class="tile" data-nav-tab="squad"><div class="tile-label">Elftal</div><div class="tile-value" style="color:var(--accent-text)">${rating}</div><div class="tile-sub">${S.team.length} spelers in selectie</div></div>
+            <div class="tile"><div class="tile-label">Vorm</div>${formHtml}</div>
+            <div class="tile"><div class="tile-label">Moraal</div><div class="tile-value" style="font-size:20px; margin-top:8px">${Engine.getMoraleLabel(c.morale ?? 60)}</div><div class="tile-sub">${mb >= 0 ? '+' : ''}${mb} teamsterkte</div></div>
+            <div class="tile"><div class="tile-label">Bestuur</div><div class="tile-value" style="color:${confCol}">${board.confidence}%</div>
+                <div class="mini-bar"><div style="width:${board.confidence}%; background:${confCol}"></div></div><div class="tile-sub" style="margin-top:6px">${esc(board.objective)}</div></div>
+            <div class="tile" data-nav-tab="sponsors" style="display:flex; gap:10px; align-items:center">
+                <div style="flex-shrink:0">${Engine.renderKit('front', { size: 54 })}</div>
+                <div style="min-width:0"><div class="tile-label">Sponsors</div><div class="tile-value" style="font-size:22px">${UTILS.fmtMoney(Engine.totalSponsorIncomePerWeek())}</div><div class="tile-sub">per week · ${c.boards.length}/${Engine.getBoardSlots()} borden</div></div>
+            </div>
+            <div class="tile" data-nav-tab="history"><div class="tile-label">Reputatie</div><div class="tile-value">${S.manager ? S.manager.reputation : 50}</div><div class="tile-sub">${Engine.reputationLabel(S.manager ? S.manager.reputation : 50)}</div></div>
+        </div>`;
+
+        // ---------- 4. LAATSTE RESULTAAT ----------
+        const r = S.results.find(x => x.isYou);
+        let resHTML = `<p class="muted" style="margin:6px 0 0">Nog geen wedstrijd gespeeld.</p>`;
         if(r) {
-            let noteHtml = r.note ? `<div style="margin-top:5px; font-size:12px; color:#fbbf24;">${r.note}</div>` : "";
-            
-            // Events tonen (max 3 regels)
-            let eventsShort = "";
-            if(r.events && r.events.length > 0) {
-                eventsShort = r.events.slice(0, 3).map(e => `<div style="font-size:11px;color:var(--text-muted)">${e.text ?? e}</div>`).join("");
-                if(r.events.length > 3) eventsShort += `<div style="font-size:10px;color:var(--text-muted)">... +${r.events.length - 3} meer</div>`;
-            }
-
-            // VISUAL UPDATE: Badges ophalen
-            const homeBadge = UTILS.getClubBadge(r.home, 32);
-            const awayBadge = UTILS.getClubBadge(r.away, 32);
-
-            resHTML = `
-            <div style="border-left:4px solid #22c55e; padding-left:15px; margin-top:10px">
-                <div style="display:flex; align-items:center; gap:10px; font-size:18px; font-weight:bold; margin-bottom:5px">
-                    <div style="display:flex; align-items:center; gap:8px">${homeBadge} ${r.home}</div>
-                    <span style="font-size:24px; color:var(--accent); margin:0 10px">${r.score[0]} - ${r.score[1]}</span>
-                    <div style="display:flex; align-items:center; gap:8px">${r.away} ${awayBadge}</div>
+            const my = r.home === myName ? r.score[0] : r.score[1], op = r.home === myName ? r.score[1] : r.score[0];
+            const col = my > op ? '#22c55e' : my < op ? '#ef4444' : 'var(--text-muted)';
+            const events = (r.events || []).filter(e => (e.type || '') === 'goal' || /⚽/.test(e.text ?? e)).slice(0, 4)
+                .map(e => `<div style="font-size:12px; color:var(--text-muted)">${e.text ?? e}</div>`).join('');
+            resHTML = `<div class="result-row" style="margin-top:8px">
+                    <div class="hero-team">${UTILS.getClubBadge(r.home, 36)}<div style="font-size:13px; font-weight:600">${esc(r.home)}</div></div>
+                    <div class="result-score" style="color:${col}">${r.score[0]} - ${r.score[1]}</div>
+                    <div class="hero-team">${UTILS.getClubBadge(r.away, 36)}<div style="font-size:13px; font-weight:600">${esc(r.away)}</div></div>
                 </div>
-                ${noteHtml}
-                <div style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border)">
-                    ${eventsShort || "<i style='font-size:11px'>Geen hoogtepunten.</i>"}
-                </div>
-            </div>`;
+                ${r.note ? `<div style="margin-top:6px; font-size:12px; color:#f59e0b; text-align:center">${r.note}</div>` : ''}
+                ${events ? `<div style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border)">${events}</div>` : ''}`;
         }
 
-        d.innerHTML=`<h2>Overzicht</h2>${offersHtml}${pendingHtml}${sponsorHtml}${contractHtml}${boardHtml}${statsGrid}${nextHtml}<div class="card"><h3>Laatste Resultaat</h3>${resHTML}</div>`;
+        d.innerHTML = `<h2>Overzicht</h2>${hero}${alertsHtml}${tiles}<div class="card"><h3 style="margin:0">Laatste resultaat</h3>${resHTML}</div>`;
         return d;
     },
 
