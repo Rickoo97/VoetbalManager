@@ -1041,6 +1041,12 @@ export const Views = {
         <h2>⚙️ Instellingen</h2>
         ${careerCard}
         <div class="card">
+            <h3>⏸️ Rustbeslissingen</h3>
+            <p class="muted" style="font-size:13px">Pauzeer je wedstrijden in de rust om je tactiek te wijzigen, een peptalk te geven of te wisselen.</p>
+            <label style="display:flex; align-items:center; gap:10px; cursor:pointer"><input type="checkbox" id="chk-halftime" ${Store.state.ui.halftimeChoices !== false ? 'checked' : ''} onchange="Store.state.ui.halftimeChoices=this.checked; Store.save()"> Aan</label>
+        </div>
+
+        <div class="card">
             <h3>💾 Save-slots</h3>
             <p class="muted" style="font-size:13px">Je kunt drie carrières naast elkaar spelen. Je huidige spel wordt automatisch bewaard als je wisselt.</p>
             <div class="slot-list">${Store.getSlotSummaries().map(sl => `

@@ -1426,7 +1426,11 @@ playCupMatch() {
         Store.save(); UI.render(); UI.toast(`Tactiek: ${CONFIG.tactics[key].name}`); 
     },
 
-processMatchday() {
+processMatchday(opts = {}) {
+        // Een wedstrijd staat nog in de rust: eerst die afmaken
+        if(this._pendingMatch) return;
+        // Rustbeslissingen alleen als de speler zelf op 'spelen' drukt (niet in tests/automatisch)
+        this._interactive = !!opts.interactive && Store.state.ui.halftimeChoices !== false;
         // 0. Werkloos? Dan is er niks om te managen tot je een club kiest.
         if(Store.state.manager && Store.state.manager.unemployed) {
             UI.toast("⛔ Zoek eerst een nieuwe club bij Vacatures!");
@@ -1514,6 +1518,24 @@ processMatchday() {
         }
         for(let div = 1; div <= 5; div++) this.simulateRound(div, report);
 
+        // Rust: toon de eerste helft live en wacht op de keuzes van de speler
+        if(this._pendingMatch) {
+            this._pendingReport = report;
+            const pm = this._pendingMatch;
+            const iAmHome = pm.h.id === Store.state.club.id;
+            UI.showLiveMatch({ home: pm.h.name, away: pm.a.name, score: pm.first.score, events: pm.first.events, note: '' }, {
+                competition: UTILS.getLeagueName(Store.state.club.division),
+                stadium: this.getStadiumName(iAmHome ? null : pm.h.name),
+                led: this.getLedNames(iAmHome),
+                halftime: { resolve: (choice) => this.finishPlayerMatch(choice), info: this.getHalftimeInfo() }
+            });
+            return;
+        }
+        this._finishMatchday(report);
+    },
+
+    // Tweede deel van de speelronde (na alle wedstrijden)
+    _finishMatchday(report, liveShown = false) {
         // 6b. Sponsors: tevredenheid en winstbonussen (prestatiecontracten)
         this.processSponsorResults(report);
         
@@ -1562,7 +1584,7 @@ processMatchday() {
 
         // 11. LIVE WEDSTRIJD: speel jouw wedstrijd van deze ronde visueel af
         const myMatch = Store.state.results.find(r => r.isYou);
-        if(myMatch) {
+        if(myMatch && !liveShown) {
             const iAmHome = myMatch.home === Store.state.club.name;
             UI.showLiveMatch(myMatch, {
                 competition: UTILS.getLeagueName(Store.state.club.division),
@@ -1839,10 +1861,99 @@ simulateRound(divNr, report) {
                 if(report) { report.income += inc; report.breakdown.push({txt:"Tickets", amt:inc}); }
             }
 
+            const mine = h.id === Store.state.club.id || a.id === Store.state.club.id;
+            // Rustbeslissingen: speel alleen de eerste helft; de rest volgt na jouw keuzes
+            if(mine && this._interactive) {
+                this._pendingMatch = { h, a, first: this.playMatch(h, a, { endBlock: 40 }) };
+                return;
+            }
+
             const matchData = this.playMatch(h, a);
-            
-            // Als jij speelt, slaan we het resultaat + events op
-            if(h.id === Store.state.club.id || a.id === Store.state.club.id) {
+            if(mine) this._recordPlayerMatch(h, a, matchData);
+            this.applyResult(h, a, matchData);
+        });
+    },
+
+    // Info voor het rustscherm: stand, tactiek, tegenstander, opstelling en bank
+    getHalftimeInfo() {
+        const pm = this._pendingMatch;
+        if(!pm) return null;
+        const iAmHome = pm.h.id === Store.state.club.id;
+        const opp = iAmHome ? pm.a : pm.h;
+        const [hg, ag] = pm.first.score;
+        const lineup = this.getLineupPlayers();
+        const ids = new Set(lineup.map(p => p.id));
+        const hurt = new Set(pm.first.state.hurt || []);
+        const bench = Store.state.team.filter(p => !ids.has(p.id) && this.isAvailable(p));
+        return {
+            my: iAmHome ? hg : ag, their: iAmHome ? ag : hg,
+            tactic: Store.state.club.tactic, oppStyle: opp.style || null, oppName: opp.name,
+            lineup: lineup.map(p => ({ id: p.id, name: p.name, pos: p.pos, ovr: p.ovr, hurt: hurt.has(p.id) })),
+            bench: bench.map(p => ({ id: p.id, name: p.name, pos: p.pos, ovr: p.ovr }))
+        };
+    },
+
+    // Na de rust: keuzes toepassen, tweede helft spelen en de speelronde afronden.
+    // choice = { tactic, talk: 'none'|'encourage'|'calm'|'rant', subOut, subIn }
+    finishPlayerMatch(choice = {}) {
+        const pm = this._pendingMatch;
+        if(!pm) return null;
+        const iAmHome = pm.h.id === Store.state.club.id;
+        const info = this.getHalftimeInfo();
+        const notes = [];
+
+        // 1. Tactiek omgooien
+        if(choice.tactic && CONFIG.tactics[choice.tactic] && choice.tactic !== Store.state.club.tactic) {
+            Store.state.club.tactic = choice.tactic;
+            notes.push(`🔄 Na rust: ${CONFIG.tactics[choice.tactic].name}`);
+        }
+
+        // 2. Wissel (speler uit de opstelling eruit, bankspeler erin)
+        if(choice.subOut && choice.subIn) {
+            const l = Store.state.lineup;
+            const outP = Store.state.team.find(p => p.id === choice.subOut), inP = Store.state.team.find(p => p.id === choice.subIn);
+            if(l && outP && inP && this.isAvailable(inP)) {
+                let done = false;
+                if(l.gk === outP.id) { l.gk = inP.id; done = true; }
+                ['def', 'mid', 'att'].forEach(k => { const i = (l[k] || []).indexOf(outP.id); if(i > -1 && !done) { l[k][i] = inP.id; done = true; } });
+                if(done) {
+                    notes.push(`🔁 Wissel: ${inP.name} voor ${outP.name}`);
+                    pm.first.state.events.push({ min: 46, type: 'sub', side: iAmHome ? 'home' : 'away', text: `🔁 46' Wissel: ${inP.name} komt in de ploeg voor ${outP.name}` });
+                }
+            }
+        }
+        // Sterkte opnieuw berekenen (wissel/tactiek)
+        const me = iAmHome ? pm.h : pm.a;
+        me.strength = this.calculatePlayerTeamStrength();
+
+        // 3. Peptalk
+        let myBonus = 0, myDefBonus = 0, talkText = '';
+        const diff = info ? info.my - info.their : 0;
+        if(choice.talk === 'encourage') { myBonus = diff > 0 ? 1 : 3; talkText = '💬 Aanmoedigen: de spelers gaan er vol voor'; }
+        else if(choice.talk === 'calm') { myDefBonus = 0.025; myBonus = -1; talkText = '💬 Rustig blijven: compact en geconcentreerd'; }
+        else if(choice.talk === 'rant') {
+            if(Math.random() < 0.55) { myBonus = 5; talkText = '💬 Uitbrander: de spelers zijn op scherp gezet!'; }
+            else { myBonus = -3; Store.state.club.morale = Math.max(0, (Store.state.club.morale ?? 60) - 5); talkText = '💬 Uitbrander viel verkeerd: de spelers laten de koppies hangen'; }
+        }
+        if(talkText) notes.push(talkText);
+
+        // 4. Tweede helft
+        const full = this.playMatch(pm.h, pm.a, { startBlock: 50, state: pm.first.state, myBonus, myDefBonus });
+        full.note = [full.note, ...notes].filter(Boolean).join(' · ');
+        this._pendingMatch = null;
+        const entry = this._recordPlayerMatch(pm.h, pm.a, full);
+        this.applyResult(pm.h, pm.a, full);
+
+        // 5. Rest van de speelronde
+        const report = this._pendingReport; this._pendingReport = null;
+        this._interactive = false;
+        this._finishMatchday(report, true);
+        return entry;
+    },
+
+    // Jouw wedstrijd vastleggen: uitslagen, vorm/moraal, carrière, derby
+    _recordPlayerMatch(h, a, matchData) {
+            {
                 const entry = {
                     day: Store.state.game.day,
                     home: h.name, 
@@ -1861,10 +1972,8 @@ simulateRound(divNr, report) {
                 const derby = this.isDerby((iAmHome ? a : h).id);
                 if(derby) entry.derby = true;
                 this.updateFormAndMorale(iAmHome ? gh : ga, iAmHome ? ga : gh, (iAmHome ? a : h).strength, matchData.events, { derby });
+                return entry;
             }
-
-            this.applyResult(h, a, matchData);
-        });
     },
 
 simulateTransfers() {
@@ -2062,7 +2171,10 @@ generateNews() {
     // Simuleert een wedstrijd per minuut met gestructureerde events
     // ({min, type, side, text}) zodat de live-weergave ze kan afspelen.
     // Blessures en rode kaarten voor JOUW spelers hebben echte gevolgen.
-    playMatch(h, a) {
+    // opts (voor rustbeslissingen): startBlock/endBlock (10..90), state (stand na de 1e helft),
+    // myBonus (extra sterkte voor jouw team), myDefBonus (minder kansen voor de tegenstander)
+    playMatch(h, a, opts = {}) {
+        const startBlock = opts.startBlock || 10, endBlock = opts.endBlock || 90;
         const isPlayerHome = h.id === Store.state.club.id;
         const isPlayerAway = a.id === Store.state.club.id;
         const playerInvolved = isPlayerHome || isPlayerAway;
@@ -2076,6 +2188,8 @@ generateNews() {
         
         // Stadion bonus (alleen als de speler thuis speelt)
         if(isPlayerHome) hStr += this.getStadiumMatchBonus(Store.state.club.facilities.stadium);
+        // Peptalk in de rust
+        if(opts.myBonus) { if(isPlayerHome) hStr += opts.myBonus; else if(isPlayerAway) aStr += opts.myBonus; }
 
         // --- TACTIEK: steen-papier-schaar tegen een random AI tactiek ---
         let note = "";
@@ -2103,16 +2217,17 @@ generateNews() {
         const medical = Store.state.club.facilities.medical;
         const injuryChance = this.getInjuryChance(medical);
 
-        // --- DE SIMULATIE (9 blokken van 10 minuten) ---
-        let hGoals = 0;
-        let aGoals = 0;
-        let events = [];
+        // --- DE SIMULATIE (9 blokken van 10 minuten; bij rustbeslissingen in twee delen) ---
+        const st = opts.state || {};
+        let hGoals = st.hGoals || 0;
+        let aGoals = st.aGoals || 0;
+        let events = [...(st.events || [])];
         
-        let hRed = false;
-        let aRed = false;
-        const alreadyHurt = new Set();
+        let hRed = !!st.hRed;
+        let aRed = !!st.aRed;
+        const alreadyHurt = new Set(st.hurt || []);
 
-        for(let block = 10; block <= 90; block += 10) {
+        for(let block = startBlock; block <= endBlock; block += 10) {
             // Events krijgen een 'echte' minuut binnen dit blok
             const minute = block - UTILS.rand(0, 9);
             
@@ -2137,6 +2252,8 @@ generateNews() {
             // Tactiek: aanvallend = meer eigen kansen, verdedigend = minder kansen tegen
             if(isPlayerHome) { hChance += myAtt / 300; aChance -= myDef / 300; }
             if(isPlayerAway) { aChance += myAtt / 300; hChance -= myDef / 300; }
+            // Peptalk 'rustig blijven': tegenstander krijgt minder kansen
+            if(opts.myDefBonus) { if(isPlayerHome) aChance -= opts.myDefBonus; else if(isPlayerAway) hChance -= opts.myDefBonus; }
 
             // Thuis scoort?
             if(Math.random() < hChance) {
@@ -2191,7 +2308,9 @@ generateNews() {
 
         events.sort((x, y) => x.min - y.min);
 
-        return { score: [hGoals, aGoals], events: events, note: note, homeRed: hRed, awayRed: aRed };
+        return { score: [hGoals, aGoals], events: events, note: note, homeRed: hRed, awayRed: aRed,
+                 // stand om na de rust verder te spelen
+                 state: { hGoals, aGoals, events, hRed, aRed, hurt: [...alreadyHurt] } };
     },
 
     applyResult(h, a, resultObj) { 
