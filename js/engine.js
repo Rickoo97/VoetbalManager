@@ -301,17 +301,48 @@ createPlayer(posOverride, ageOverride) {
         return (p.injuredWeeks || 0) <= 0 && (p.suspended || 0) <= 0;
     },
 
+    // Hoe goed past een speler (positie `pos`) op een plek met positie `role`? (0.5 - 1.0)
+    // Zelfde positie = 1. Verwante posities kosten een beetje (CV op VL), een andere linie
+    // meer (CM in de spits), verdediger in de aanval nog meer, en keeper <-> veld is een ramp.
+    roleFit(pos, role) {
+        if(!role || pos === role) return 1;
+        const key = [pos, role].sort().join('|');
+        const pairs = {
+            'CV|VL': 0.92, 'CV|VR': 0.92, 'VL|VR': 0.9,
+            'DM|VVM': 0.97, 'CM|VVM': 0.95, 'CM|DM': 0.93, 'CAM|CM': 0.93, 'CAM|VVM': 0.9, 'CAM|DM': 0.85,
+            'LB|RB': 0.93, 'LB|SP': 0.9, 'RB|SP': 0.9,
+            'CV|DM': 0.88, 'CV|VVM': 0.86, 'DM|VL': 0.84, 'DM|VR': 0.84,
+            'CAM|SP': 0.88, 'CAM|LB': 0.87, 'CAM|RB': 0.87, 'CM|SP': 0.84,
+            'LB|VL': 0.82, 'RB|VR': 0.82
+        };
+        if(pairs[key]) return pairs[key];
+        const gp = this.getPosGroup(pos), gr = this.getPosGroup(role);
+        if(gp === 'GK' || gr === 'GK') return 0.5;
+        if(gp === gr) return 0.9;
+        const order = { DEF: 0, MID: 1, ATT: 2 };
+        return Math.abs(order[gp] - order[gr]) >= 2 ? 0.7 : 0.82;
+    },
+
     // Effectieve rating van een speler op een plek in de opstelling.
-    // Buiten positie spelen kost rating; een veldspeler op keeper is een ramp.
-    effectiveOvr(p, slotGroup) {
-        const pGroup = this.getPosGroup(p.pos);
+    // Met `role` (bijv. "VL") telt de precieze positie; zonder alleen de linie.
+    effectiveOvr(p, slotGroup, role = null) {
         const base = p.ovr + (p.form || 0); // vorm: -3 t/m +3
+        if(role) return Math.round(base * this.roleFit(p.pos, role));
+        const pGroup = this.getPosGroup(p.pos);
         if(pGroup === slotGroup) return base;
         if(slotGroup === "GK" || pGroup === "GK") return Math.round(base * 0.5);
-        // Naastgelegen linie (DEF<->MID of MID<->ATT) kost minder dan DEF<->ATT
         const order = { DEF: 0, MID: 1, ATT: 2 };
         const dist = Math.abs(order[pGroup] - order[slotGroup]);
         return Math.round(base * (dist >= 2 ? 0.7 : 0.85));
+    },
+
+    // Posities per plek voor de huidige formatie
+    getFormationRoles() {
+        const t = CONFIG.tactics[Store.state.club.tactic] || CONFIG.tactics.neutral;
+        const f = t.formation;
+        const r = t.roles || {};
+        const fill = (arr, n, def) => Array.from({ length: n }, (_, i) => (arr && arr[i]) || def);
+        return { gk: ['K'], def: fill(r.def, f.def, 'CV'), mid: fill(r.mid, f.mid, 'CM'), att: fill(r.att, f.att, 'SP') };
     },
 
     // --- VORM & MORAAL ---
@@ -365,97 +396,94 @@ createPlayer(posOverride, ageOverride) {
         });
     },
 
-    // Kies automatisch de beste 11 voor de huidige formatie
-    autoPickLineup() {
-        const f = this.getFormation();
+    // Kies automatisch de beste 11 voor de huidige formatie, per positie.
+    // keepIds: spelers die liever in de ploeg blijven (bijv. bij een formatiewissel).
+    autoPickLineup(keepIds = null) {
+        const roles = this.getFormationRoles();
+        const slots = [{ key: 'gk', index: 0, role: 'K' }];
+        ['def', 'mid', 'att'].forEach(k => roles[k].forEach((role, i) => slots.push({ key: k, index: i, role })));
         const pool = Store.state.team.filter(p => this.isAvailable(p));
-        const lineup = { gk: null, def: [], mid: [], att: [] };
+        const keep = new Set(keepIds || []);
+        // Eigen positie krijgt duidelijk voorrang: een verwante positie kost 3 extra punten,
+        // een andere linie 7. Alleen een duidelijk betere speler wint het van een 'echte' VL/VR/SP.
+        const penalty = (pos, role) => pos === role ? 0 : this.getPosGroup(pos) === this.getPosGroup(role) ? 3 : 7;
+        const score = (p, slot) => this.effectiveOvr(p, this.getPosGroup(slot.role), slot.role) - penalty(p.pos, slot.role) + (keep.has(p.id) ? 4 : 0);
+
+        // 1. Gretig: steeds het beste (speler, plek)-paar
+        const assign = new Array(slots.length).fill(null);
         const used = new Set();
-
-        const pickBest = (group, count, target) => {
-            // Eerst spelers die écht op deze positie spelen, beste eerst
-            const natives = pool.filter(p => !used.has(p.id) && this.getPosGroup(p.pos) === group)
-                                .sort((a,b) => b.ovr - a.ovr);
-            for(const p of natives) {
-                if(target.length >= count) break;
-                target.push(p.id); used.add(p.id);
-            }
-        };
-
-        const gkSlot = [];
-        pickBest("GK", 1, gkSlot);
-        pickBest("DEF", f.def, lineup.def);
-        pickBest("MID", f.mid, lineup.mid);
-        pickBest("ATT", f.att, lineup.att);
-        lineup.gk = gkSlot[0] || null;
-
-        // Vul gaten met de beste overgebleven spelers (op effectieve rating)
-        const fillGap = (group, arr, count) => {
-            while(arr.length < count) {
-                const rest = pool.filter(p => !used.has(p.id))
-                                 .sort((a,b) => this.effectiveOvr(b, group) - this.effectiveOvr(a, group));
-                if(rest.length === 0) break;
-                arr.push(rest[0].id); used.add(rest[0].id);
-            }
-        };
-        if(!lineup.gk) {
-            const rest = pool.filter(p => !used.has(p.id))
-                             .sort((a,b) => this.effectiveOvr(b, "GK") - this.effectiveOvr(a, "GK"));
-            if(rest.length > 0) { lineup.gk = rest[0].id; used.add(rest[0].id); }
+        const pairs = [];
+        slots.forEach((sl, si) => pool.forEach(p => pairs.push({ si, p, v: score(p, sl) })));
+        pairs.sort((a, b) => b.v - a.v);
+        for(const pr of pairs) {
+            if(assign[pr.si] || used.has(pr.p.id)) continue;
+            assign[pr.si] = pr.p; used.add(pr.p.id);
         }
-        fillGap("DEF", lineup.def, f.def);
-        fillGap("MID", lineup.mid, f.mid);
-        fillGap("ATT", lineup.att, f.att);
-
+        // 2. Verbeteren: twee plekken ruilen of een bankspeler erin, zolang het beter wordt
+        const val = (p, si) => p ? score(p, slots[si]) : 0;
+        for(let iter = 0, improved = true; improved && iter < 50; iter++) {
+            improved = false;
+            for(let i = 0; i < slots.length; i++) {
+                for(let j = i + 1; j < slots.length; j++) {
+                    const a = assign[i], b = assign[j];
+                    if(val(b, i) + val(a, j) > val(a, i) + val(b, j)) { assign[i] = b; assign[j] = a; improved = true; }
+                }
+                for(const p of pool) {
+                    if(used.has(p.id)) continue;
+                    if(val(p, i) > val(assign[i], i)) {
+                        if(assign[i]) used.delete(assign[i].id);
+                        assign[i] = p; used.add(p.id); improved = true;
+                    }
+                }
+            }
+        }
+        const lineup = { gk: null, def: [], mid: [], att: [] };
+        slots.forEach((sl, si) => {
+            const id = assign[si] ? assign[si].id : null;
+            if(sl.key === 'gk') lineup.gk = id; else lineup[sl.key][sl.index] = id;
+        });
+        ['def', 'mid', 'att'].forEach(k => { lineup[k] = lineup[k].map(x => x || null); });
         Store.state.lineup = lineup;
         return lineup;
     },
 
     // Repareer de opstelling: verwijder verkochte/geblesseerde/geschorste spelers,
-    // pas groepsgroottes aan de formatie aan en vul gaten automatisch
+    // pas de linies aan de formatie aan en vul gaten met de best passende speler per positie
     validateLineup() {
         if(!Store.state.lineup) return this.autoPickLineup();
-        
         const l = Store.state.lineup;
-        const f = this.getFormation();
-        const valid = (id) => {
-            if(!id) return false;
-            const p = Store.state.team.find(x => x.id === id);
-            return !!p && this.isAvailable(p);
-        };
-
-        if(!valid(l.gk)) l.gk = null;
-        l.def = (l.def || []).filter(valid).slice(0, f.def);
-        l.mid = (l.mid || []).filter(valid).slice(0, f.mid);
-        l.att = (l.att || []).filter(valid).slice(0, f.att);
-
-        // Dubbele ids eruit (kan door migratie)
+        const roles = this.getFormationRoles();
         const seen = new Set();
-        const dedupe = (id) => { if(!id || seen.has(id)) return false; seen.add(id); return true; };
-        if(l.gk && !dedupe(l.gk)) l.gk = null;
-        l.def = l.def.filter(dedupe);
-        l.mid = l.mid.filter(dedupe);
-        l.att = l.att.filter(dedupe);
-
-        // Gaten vullen
-        const pool = Store.state.team.filter(p => this.isAvailable(p) && !seen.has(p.id));
-        const fill = (group, arr, count) => {
-            while(arr.length < count && pool.length > 0) {
-                pool.sort((a,b) => this.effectiveOvr(b, group) - this.effectiveOvr(a, group));
-                const p = pool.shift();
-                arr.push(p.id); seen.add(p.id);
-            }
+        const ok = (id) => {
+            if(!id || seen.has(id)) return null;
+            const p = Store.state.team.find(x => x.id === id);
+            if(!p || !this.isAvailable(p)) return null;
+            seen.add(id); return id;
         };
-        if(!l.gk) {
-            pool.sort((a,b) => this.effectiveOvr(b, "GK") - this.effectiveOvr(a, "GK"));
-            const p = pool.shift();
-            if(p) { l.gk = p.id; seen.add(p.id); }
-        }
-        fill("DEF", l.def, f.def);
-        fill("MID", l.mid, f.mid);
-        fill("ATT", l.att, f.att);
-        
+        l.gk = ok(l.gk);
+        ['def', 'mid', 'att'].forEach(k => {
+            const arr = (l[k] || []).slice(0, roles[k].length).map(ok);
+            while(arr.length < roles[k].length) arr.push(null);
+            l[k] = arr;
+        });
+        // Gaten vullen, per positie de beste beschikbare speler
+        const pool = () => Store.state.team.filter(p => this.isAvailable(p) && !seen.has(p.id));
+        const best = (role) => pool().sort((a, b) => this.effectiveOvr(b, null, role) - this.effectiveOvr(a, null, role))[0];
+        if(!l.gk) { const p = best('K'); if(p) { l.gk = p.id; seen.add(p.id); } }
+        ['def', 'mid', 'att'].forEach(k => roles[k].forEach((role, i) => {
+            if(!l[k][i]) { const p = best(role); if(p) { l[k][i] = p.id; seen.add(p.id); } }
+        }));
         return l;
+    },
+
+    // Twee plekken in de opstelling omwisselen (slepen op het veld)
+    swapLineupSlots(fromKey, fromIdx, toKey, toIdx) {
+        const l = this.validateLineup();
+        const get = (k, i) => k === 'gk' ? l.gk : l[k][i];
+        const set = (k, i, v) => { if(k === 'gk') l.gk = v; else l[k][i] = v; };
+        const a = get(fromKey, fromIdx), b = get(toKey, toIdx);
+        set(fromKey, fromIdx, b); set(toKey, toIdx, a);
+        Store.save(); UI.render();
     },
 
     // Zet een speler op een plek in de opstelling (haalt hem weg van zijn oude plek)
@@ -480,11 +508,11 @@ createPlayer(posOverride, ageOverride) {
     // Alle slots als platte lijst: [{group, id}]
     getLineupSlots() {
         const l = this.validateLineup();
-        const f = this.getFormation();
-        const slots = [{ group: "GK", key: "gk", index: 0, id: l.gk }];
-        for(let i=0; i<f.def; i++) slots.push({ group: "DEF", key: "def", index: i, id: l.def[i] || null });
-        for(let i=0; i<f.mid; i++) slots.push({ group: "MID", key: "mid", index: i, id: l.mid[i] || null });
-        for(let i=0; i<f.att; i++) slots.push({ group: "ATT", key: "att", index: i, id: l.att[i] || null });
+        const r = this.getFormationRoles();
+        const slots = [{ group: "GK", key: "gk", index: 0, id: l.gk, role: 'K' }];
+        r.def.forEach((role, i) => slots.push({ group: "DEF", key: "def", index: i, id: l.def[i] || null, role }));
+        r.mid.forEach((role, i) => slots.push({ group: "MID", key: "mid", index: i, id: l.mid[i] || null, role }));
+        r.att.forEach((role, i) => slots.push({ group: "ATT", key: "att", index: i, id: l.att[i] || null, role }));
         return slots;
     },
 
@@ -495,7 +523,7 @@ createPlayer(posOverride, ageOverride) {
         let total = 0;
         slots.forEach(s => {
             const p = Store.state.team.find(x => x.id === s.id);
-            total += p ? this.effectiveOvr(p, s.group) : 20; // leeg gat = zwakke amateur
+            total += p ? this.effectiveOvr(p, s.group, s.role) : 20; // leeg gat = zwakke amateur
         });
         return Math.round(total / slots.length) + this.getMoraleBonus();
     },
@@ -1421,8 +1449,11 @@ playCupMatch() {
         return Math.floor(medicalLevel / 3);
     },
     setTactic(key) { 
+        const current = Store.state.lineup ? [Store.state.lineup.gk, ...(Store.state.lineup.def||[]), ...(Store.state.lineup.mid||[]), ...(Store.state.lineup.att||[])].filter(Boolean) : null;
+        const changed = Store.state.club.tactic !== key;
         Store.state.club.tactic=key; 
-        this.validateLineup(); // formatie kan veranderd zijn (bv. 4-4-2 -> 5-3-2)
+        // Nieuwe formatie: zelfde spelers zoveel mogelijk houden, maar op de juiste posities zetten
+        if(changed) this.autoPickLineup(current); else this.validateLineup();
         Store.save(); UI.render(); UI.toast(`Tactiek: ${CONFIG.tactics[key].name}`); 
     },
 

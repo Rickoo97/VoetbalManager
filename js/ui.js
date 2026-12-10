@@ -13,6 +13,7 @@ export const UI = {
         this.elements.app = document.getElementById("view");
         // We luisteren op de body, zodat we alle dynamische knoppen ook vangen
         document.body.addEventListener('click', (e) => this.handleClicks(e));
+        this.initLineupDrag();
         this.render();
 
         // Eenmalige uitleg voor saves van vóór de nieuwe economie
@@ -112,6 +113,7 @@ export const UI = {
         // --- OPSTELLING: positie op het veld aanklikken ---
         const slotEl = t.closest('[data-slot-key]');
         if(slotEl) {
+            if(this._justDragged) return; // klik na het slepen negeren
             this.showLineupPicker(slotEl.dataset.slotGroup, slotEl.dataset.slotKey, parseInt(slotEl.dataset.slotIndex));
             return;
         }
@@ -466,16 +468,82 @@ export const UI = {
     },
 
     // Spelerskeuze-modal voor een opstellingsplek
+    // Slepen in de opstelling (muis en touch): veldspeler op een andere plek = ruilen,
+    // bankspeler op een plek = erin (de oude speler gaat naar de bank).
+    initLineupDrag() {
+        let drag = null;
+        const clear = () => document.querySelectorAll('.drop-target, .drop-hover').forEach(el => el.classList.remove('drop-target', 'drop-hover', 'fit-good', 'fit-ok', 'fit-bad'));
+        const slotAt = (x, y) => {
+            const el = document.elementFromPoint(x, y);
+            return el ? el.closest('#pitch [data-slot-key]') : null;
+        };
+        document.addEventListener('pointerdown', (e) => {
+            const src = e.target.closest('#pitch [data-drag-slot], #bench [data-drag-bench]');
+            if(!src || e.button > 0) return;
+            drag = { src, id: src.dataset.dragId, startX: e.clientX, startY: e.clientY, active: false, ghost: null, pointerId: e.pointerId };
+        });
+        document.addEventListener('pointermove', (e) => {
+            if(!drag || e.pointerId !== drag.pointerId) return;
+            const dx = e.clientX - drag.startX, dy = e.clientY - drag.startY;
+            if(!drag.active) {
+                if(Math.hypot(dx, dy) < 8) return;
+                drag.active = true;
+                const g = drag.src.cloneNode(true);
+                g.classList.add('drag-ghost');
+                g.style.left = '0'; g.style.top = '0';
+                document.body.appendChild(g);
+                drag.ghost = g;
+                drag.src.classList.add('drag-source');
+                // Toon per plek hoe goed de speler daar past
+                const p = Store.state.team.find(x => x.id === drag.id);
+                document.querySelectorAll('#pitch [data-slot-key]').forEach(el => {
+                    if(el === drag.src) return;
+                    const fit = p ? Engine.roleFit(p.pos, el.dataset.slotRole) : 1;
+                    el.classList.add('drop-target', fit >= 0.97 ? 'fit-good' : fit >= 0.85 ? 'fit-ok' : 'fit-bad');
+                });
+            }
+            e.preventDefault();
+            drag.ghost.style.transform = `translate(${e.clientX - 30}px, ${e.clientY - 30}px)`;
+            document.querySelectorAll('.drop-hover').forEach(el => el.classList.remove('drop-hover'));
+            drag.ghost.style.display = 'none';
+            const target = slotAt(e.clientX, e.clientY);
+            drag.ghost.style.display = '';
+            if(target && target !== drag.src) target.classList.add('drop-hover');
+        }, { passive: false });
+        const end = (e) => {
+            if(!drag || e.pointerId !== drag.pointerId) return;
+            const d = drag; drag = null;
+            if(!d.active) return; // gewone tik: de klik-handler opent de spelerslijst
+            if(d.ghost) d.ghost.style.display = 'none';
+            const target = e.type === 'pointerup' ? slotAt(e.clientX, e.clientY) : null;
+            if(d.ghost) d.ghost.remove();
+            d.src.classList.remove('drag-source');
+            clear();
+            this._justDragged = true; setTimeout(() => { this._justDragged = false; }, 50);
+            if(!target || target === d.src) return;
+            const toKey = target.dataset.slotKey, toIdx = parseInt(target.dataset.slotIndex);
+            if(d.src.dataset.dragSlot) {
+                const [fromKey, fromIdx] = d.src.dataset.dragSlot.split(':');
+                Engine.swapLineupSlots(fromKey, parseInt(fromIdx), toKey, toIdx);
+            } else {
+                Engine.assignToLineup(toKey, toIdx, d.id);
+            }
+        };
+        document.addEventListener('pointerup', end);
+        document.addEventListener('pointercancel', end);
+    },
+
     showLineupPicker(group, key, index) {
         const groupLabel = { GK: "Keeper", DEF: "Verdediger", MID: "Middenvelder", ATT: "Aanvaller" }[group] || group;
         const l = Store.state.lineup || {};
         const inLineup = new Set([l.gk, ...(l.def||[]), ...(l.mid||[]), ...(l.att||[])].filter(Boolean));
 
-        const sorted = [...Store.state.team].sort((a, b) => Engine.effectiveOvr(b, group) - Engine.effectiveOvr(a, group));
+        const role = (Engine.getFormationRoles()[key] || [])[index] || null;
+        const sorted = [...Store.state.team].sort((a, b) => Engine.effectiveOvr(b, group, role) - Engine.effectiveOvr(a, group, role));
 
         let rowsHtml = "";
         sorted.forEach(p => {
-            const eff = Engine.effectiveOvr(p, group);
+            const eff = Engine.effectiveOvr(p, group, role);
             const outOfPos = eff < p.ovr;
             const available = Engine.isAvailable(p);
             
@@ -500,7 +568,7 @@ export const UI = {
         });
 
         this.modalQueue.push({
-            title: `Kies ${groupLabel}`,
+            title: `Kies ${groupLabel}${role ? ` (${role})` : ''}`,
             html: `<div style="max-height:50vh; overflow-y:auto">${rowsHtml}</div>`,
             buttons: [{ label: 'Sluiten', class: 'secondary' }]
         });

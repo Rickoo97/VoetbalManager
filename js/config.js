@@ -1,5 +1,5 @@
 export const CONFIG = {
-    version: "3.19.1", 
+    version: "3.20.0", 
     gameTitle: "Online Voetbal Manager",
     startBudget: 150000,
     currency: "€",
@@ -119,7 +119,9 @@ export const CONFIG = {
             strongAgainst: "attack",
             weakAgainst: "defense",
             attBonus: 0, defBonus: 0,
-            formation: { def: 4, mid: 4, att: 2 }
+            formation: { def: 4, mid: 4, att: 2 },
+            // Posities per plek, van links naar rechts (zoals op het veld)
+            roles: { def: ["VL", "CV", "CV", "VR"], mid: ["CM", "DM", "VVM", "CAM"], att: ["SP", "SP"] }
         },
         attack: { 
             name: "Aanvallend (4-3-3)", 
@@ -127,7 +129,8 @@ export const CONFIG = {
             strongAgainst: "defense",
             weakAgainst: "neutral",
             attBonus: 5, defBonus: -5,
-            formation: { def: 4, mid: 3, att: 3 }
+            formation: { def: 4, mid: 3, att: 3 },
+            roles: { def: ["VL", "CV", "CV", "VR"], mid: ["CM", "DM", "CAM"], att: ["LB", "SP", "RB"] }
         },
         defense: { 
             name: "Verdedigend (5-3-2)", 
@@ -135,7 +138,8 @@ export const CONFIG = {
             strongAgainst: "neutral",
             weakAgainst: "attack",
             attBonus: -5, defBonus: 5,
-            formation: { def: 5, mid: 3, att: 2 }
+            formation: { def: 5, mid: 3, att: 2 },
+            roles: { def: ["VL", "CV", "CV", "CV", "VR"], mid: ["CM", "DM", "VVM"], att: ["SP", "SP"] }
         }
     },
 
