@@ -164,6 +164,8 @@ export const Store = {
                 if(this.state.team && this.state.team.length > 0 && !this.state.club.stadiumSponsor && this.state.club.stadiumSponsorOffers.length === 0) {
                     Engine.generateStadiumSponsorOffers();
                 }
+                // Scoutingnetwerk (3.19)
+                if(this.state.team && this.state.team.length > 0) Engine.ensureScouting();
                 // Sponsoring 2.0 (3.17): mouw/rug, reclameborden, tevredenheid
                 if(this.state.team && this.state.team.length > 0) {
                     Engine.ensureSponsorState();
@@ -257,6 +259,7 @@ export const Store = {
         Engine.assignRival(true);
         Engine.snapshotSeasonStart();
         Engine.resetSponsors(); // alle sponsorplekken leeg + aanbiedingen + reclameborden
+        this.state.club.scouts = { nl: true }; this.state.club.scoutedPlayers = [];
         // Makkelijke modus: beste shirtsponsor-aanbieding meteen getekend, voor een heel seizoen
         if(diff.autoShirtSponsor && this.state.club.shirtSponsorOffers.length > 0) {
             const best = this.state.club.shirtSponsorOffers.reduce((a, b) => a.amount > b.amount ? a : b);

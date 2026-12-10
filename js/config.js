@@ -71,6 +71,19 @@ export const CONFIG = {
         { name: "Fly Emirates", cat: "luchtvaart", tier: 4 }, { name: "Booking.com", cat: "reizen", tier: 4 }
     ],
 
+    // --- SCOUTINGNETWERK ---
+    // Spelers uit regio's zonder scout zie je met een geschatte rating (scoutRangeWidth breed).
+    // weeklyBase = weekloon per divisiefactor (6 - divisie).
+    scoutRangeWidth: 10,
+    scoutRegions: {
+        nl:   { name: "Nederland",      icon: "🇳🇱", nations: ["NL"], weeklyBase: 0 },
+        bede: { name: "België & Duitsland", icon: "🇧🇪", nations: ["BE", "DE"], weeklyBase: 1500 },
+        uk:   { name: "Engeland",       icon: "🏴󠁧󠁢󠁥󠁮󠁧󠁿", nations: ["EN"], weeklyBase: 1800 },
+        zuid: { name: "Zuid-Europa",    icon: "🇪🇸", nations: ["FR", "ES", "IT", "PT"], weeklyBase: 2000 },
+        oost: { name: "Kroatië & Turkije", icon: "🇭🇷", nations: ["HR", "TR"], weeklyBase: 1200 },
+        afr:  { name: "Marokko",        icon: "🇲🇦", nations: ["MA"], weeklyBase: 1000 }
+    },
+
     // Kans per speelronde op een clubgebeurtenis (investeerder, schandaal, blessuregolf, ...)
     eventChance: 0.15,
 

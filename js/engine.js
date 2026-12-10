@@ -4,7 +4,8 @@ import { Store } from './store.js';
 import { UI } from './ui.js';
 import { CareerMethods } from './career.js';
 import { SponsorMethods } from './sponsorship.js';
-import { Cards } from './cards.js'; 
+import { Cards } from './cards.js';
+import { ScoutingMethods } from './scouting.js'; 
 
 export const Engine = {
     generateSquad(n) { 
@@ -953,7 +954,7 @@ placeBid(id) {
         if (gap > 0) { // Jij speelt lager dan het niveau van de speler
             if (p.age <= 23) {
                 // JONGE TALENTEN: Accepteren maximaal 1 divisie lager, anders weigeren ze.
-                if(gap > 1) refusalReason = `"Ik ben ${p.age} en heb veel talent (${p.ovr}). Ik ga mijn carrière niet vergooien in Divisie ${myDiv}!"`;
+                if(gap > 1) refusalReason = `"Ik ben ${p.age} en heb veel talent${this.isScouted(p) ? ` (${p.ovr})` : ""}. Ik ga mijn carrière niet vergooien in Divisie ${myDiv}!"`;
             } 
             else if (p.age >= 30) {
                 // OUDEREN: Accepteren bijna alles, zolang je betaalt.
@@ -975,8 +976,15 @@ placeBid(id) {
         const fromClub = p.fromClub ? ` van <strong>${p.fromClub}</strong>` : "";
         // Vraagprijs direct tonen en als standaardbod invullen (bieden onder de vraagprijs wordt geweigerd)
         const asking = Math.ceil(this.getRequiredBid(p) / 1000) * 1000;
-        let info = `Marktwaarde: <strong>${UTILS.fmtMoney(p.value)}</strong> • Vraagprijs: <strong>${UTILS.fmtMoney(asking)}</strong><br>
+        let info;
+        if(this.isScouted(p)) {
+            info = `Marktwaarde: <strong>${UTILS.fmtMoney(p.value)}</strong> • Vraagprijs: <strong>${UTILS.fmtMoney(asking)}</strong><br>
             <small class="muted">Salaris na aankoop: ±${UTILS.fmtMoney(this.calcWage(p))}/wk</small><br><br>Doe een bod op <strong>${p.name}</strong>${fromClub} (${p.age} jr, OVR ${p.ovr}):`;
+        } else {
+            const [lo, hi] = this.ratingRange(p);
+            info = `Vraagprijs: <strong>${UTILS.fmtMoney(asking)}</strong><br>
+            <small class="muted">⚠️ Niet gescout: je scouts schatten hem op <strong>${lo}-${hi}</strong>. Salaris na aankoop: ${UTILS.fmtMoney(this.calcWage({ ovr: lo }))} - ${UTILS.fmtMoney(this.calcWage({ ovr: hi }))}/wk</small><br><br>Doe een bod op <strong>${p.name}</strong>${fromClub} (${p.age} jr, OVR ±${lo}-${hi}):`;
+        }
         if(!isOpen) info += `<br><br><span style="color:#fbbf24">⏳ De transfermarkt is gesloten. Bij een akkoord sluit hij pas aan bij ${this.nextWindowLabel()}.</span>`;
 
         UI.prompt(`💸 Bod op ${p.name}`, info, asking, (val) => {
@@ -1472,6 +1480,7 @@ processMatchday() {
 
         // Sponsors: hoofd-, mouw-, rug- en stadionsponsor + reclameborden (zie sponsorship.js)
         this.processSponsorWeek(report);
+        this.processScoutingWeek(report); // weekloon van je scouts
         
         // Schuld: rente over het negatieve saldo
         if(Store.state.club.budget < 0) {
@@ -1763,6 +1772,7 @@ processMatchday() {
         Store.state.club.facilities = { stadium: 1, training: 1, medical: 1 };
         Store.state.club.tactic = "neutral";
         this.resetSponsors(); // alle sponsorplekken en reclameborden opnieuw
+        Store.state.club.scouts = { nl: true }; Store.state.club.scoutedPlayers = []; // scoutingnetwerk hoort bij de club
 
         Store.state.transferList = [];
         Store.state.incomingOffers = [];
@@ -2496,3 +2506,5 @@ endSeason() {
 Object.assign(Engine, CareerMethods);
 // Sponsoring 2.0 (js/sponsorship.js) — vervangt de oude shirt/stadion-sponsorfuncties
 Object.assign(Engine, SponsorMethods);
+// Scoutingnetwerk (js/scouting.js)
+Object.assign(Engine, ScoutingMethods);

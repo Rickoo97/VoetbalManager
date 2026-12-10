@@ -538,12 +538,34 @@ export const Views = {
             offersHtml += `</div>`;
         } else { offersHtml = `<div class="card" style="padding:15px; text-align:center; color:#aaa">Geen openstaande biedingen.</div>`; }
 
-        let marketHtml = `<h3>🛒 Spelers Kopen</h3><div class="card"><table><thead><tr><th>Pos</th><th>Naam</th><th>OVR</th><th>Van</th><th>Waarde Indicatie</th><th>Actie</th></tr></thead><tbody>`;
+        // --- SCOUTINGNETWERK ---
+        const scouts = Engine.ensureScouting();
+        const regionRows = Object.entries(CONFIG.scoutRegions).map(([k, r]) => {
+            const active = !!scouts[k];
+            const count = Store.state.market.filter(p => Engine.regionOf(p) === k).length;
+            const action = k === 'nl' ? `<span class="muted" style="font-size:11px">Thuisland</span>`
+                : active ? `<button class="secondary scout-btn" onclick="Engine.fireScout('${k}')">Ontslaan</button>`
+                : `<button class="primary scout-btn" onclick="Engine.hireScout('${k}')">+ ${UTILS.fmtMoney(Engine.scoutCost(k))}/wk</button>`;
+            return `<div class="scout-row ${active ? 'scout-on' : ''}">
+                <span class="scout-flag">${r.icon}</span>
+                <span class="scout-name"><strong>${r.name}</strong><span class="muted">${active ? '✅ gescout' : 'schatting'} · ${count} op de markt</span></span>
+                ${action}</div>`;
+        }).join('');
+        const activeCount = Object.keys(CONFIG.scoutRegions).filter(k => scouts[k]).length;
+        const unknownCount = Store.state.market.filter(p => !Engine.isScouted(p)).length;
+        const scoutHtml = `<details class="card scout-card"${Store.state.ui.scoutOpen ? ' open' : ''} ontoggle="Store.state.ui.scoutOpen=this.open">
+            <summary><strong>🔎 Scoutingnetwerk</strong> <span class="muted">· ${activeCount}/${Object.keys(CONFIG.scoutRegions).length} regio's · ${unknownCount} speler${unknownCount === 1 ? '' : 's'} niet gescout</span></summary>
+            <p class="muted" style="font-size:12px">Zonder scout in een regio zie je alleen een schatting van ${CONFIG.scoutRangeWidth} punten breed. Losse speler scouten: ${UTILS.fmtMoney(Engine.singleScoutCost())} (🔎).</p>
+            <div class="scout-list">${regionRows}</div></details>`;
+
+        let marketHtml = `${scoutHtml}<h3>🛒 Spelers Kopen</h3><div class="card"><table><thead><tr><th>Pos</th><th>Naam</th><th>OVR</th><th>Van</th><th>Waarde Indicatie</th><th>Actie</th></tr></thead><tbody>`;
         Store.state.market.forEach(p=>{
-            let c=p.ovr>=70?"color:#22c55e":"";
-            const min = Math.round(p.value * 0.9); const max = Math.round(p.value * 1.3);
+            const known = Engine.isScouted(p);
+            let c = known && p.ovr>=70 ? "color:#22c55e" : "";
+            let min = Math.round(p.value * 0.9), max = Math.round(p.value * 1.3);
+            if(!known) { const [lo, hi] = Engine.ratingRange(p); min = Math.round(lo * lo * 25 * 0.9); max = Math.round(hi * hi * 25 * 1.3); }
             const face = UTILS.getPlayerFace(p.id);
-            const potentialTag = (p.potential && p.potential >= p.ovr + 10) ? ` <span title="Groot potentieel" style="font-size:11px">🌟</span>` : "";
+            const potentialTag = (known && p.potential && p.potential >= p.ovr + 10) ? ` <span title="Groot potentieel" style="font-size:11px">🌟</span>` : "";
             marketHtml+=`<tr>
                 <td><span class="pill ${p.pos === 'K' ? 'pill-gk' : ''}">${p.pos}</span></td>
                 <td>
@@ -552,10 +574,10 @@ export const Views = {
                         <div><strong>${p.flag || ''} ${p.name}</strong>${potentialTag}<br><span class="muted">${p.age} jr</span></div>
                     </div>
                 </td>
-                <td style="${c};font-weight:bold">${p.ovr}</td>
+                <td style="${c};font-weight:bold">${known ? p.ovr : `<span class="ovr-range" title="Schatting: niet gescout">${Engine.ovrLabel(p)}</span>`}</td>
                 <td class="muted" style="font-size:12px">${p.fromClub || '-'}</td>
                 <td class="money">${UTILS.fmtMoney(min)} - ${UTILS.fmtMoney(max)}</td>
-                <td><button class="primary btn-bid" data-id="${p.id}">Bied</button></td>
+                <td><div style="display:flex; gap:4px"><button class="primary btn-bid" data-id="${p.id}">Bied</button>${known ? '' : `<button class="secondary" title="Scout deze speler (${UTILS.fmtMoney(Engine.singleScoutCost())})" onclick="Engine.scoutPlayer('${p.id}')">🔎</button>`}</div></td>
             </tr>`;
         });
         marketHtml+=`</tbody></table></div>`;
