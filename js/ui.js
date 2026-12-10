@@ -2,6 +2,7 @@ import { Store } from './store.js';
 import { Views } from './views.js';
 import { Engine } from './engine.js';
 import { UTILS } from './utils.js';
+import { CONFIG } from './config.js';
 
 export const UI = {
     elements: {},
@@ -36,13 +37,35 @@ export const UI = {
             // nóg een speelronde. En niet doorspelen zolang er meldingen open staan.
             playBtn.blur();
             if(this.modalOpen || this.modalQueue.length > 0) return;
-            if(Store.state.ui.currentTab !== 'welcome') Engine.processMatchday();
+            if(Store.state.ui.currentTab !== 'welcome') Engine.processMatchday({ interactive: true });
             return;
         }
         if(t.closest('#btn-save')) { Store.save(true); return; }
         if(t.closest('#btn-reset')) { Store.reset(); return; }
         if(t.closest('#btn-theme-toggle')) { this.toggleTheme(); return; }
         if(t.closest('#btn-start')) { Store.startGame(document.getElementById("inp-name").value, this.startMode || 'easy'); return; }
+        const loadSlot = t.closest('[data-load-slot]');
+        if(loadSlot) { Store.switchSlot(parseInt(loadSlot.dataset.loadSlot, 10)); return; }
+        const pickSlot = t.closest('[data-pick-slot]');
+        if(pickSlot) {
+            const n = parseInt(pickSlot.dataset.pickSlot, 10);
+            if(n !== Store.currentSlot()) { localStorage.setItem("ovm_current_slot", String(n)); this.render(); }
+            return;
+        }
+        const delSlot = t.closest('[data-delete-slot]');
+        if(delSlot) {
+            const n = parseInt(delSlot.dataset.deleteSlot, 10);
+            this.confirm("🗑️ Slot wissen", `Weet je zeker dat je <strong>slot ${n}</strong> wilt wissen? Dit kan niet ongedaan gemaakt worden.`, () => Store.deleteSlot(n), { yesLabel: "Wissen", danger: true });
+            return;
+        }
+        const sqv = t.closest('[data-squad-view]');
+        if(sqv) { Store.state.ui.squadView = sqv.dataset.squadView; Store.save(); this.render(); return; }
+        const reviewBtn = t.closest('[data-review-season]');
+        if(reviewBtn) {
+            const h = (Store.state.history || []).find(x => String(x.season) === reviewBtn.dataset.reviewSeason && x.review);
+            if(h) Engine.showSeasonReview(h.review);
+            return;
+        }
         const modeBtn = t.closest('[data-start-mode]');
         if(modeBtn) {
             this.startMode = modeBtn.dataset.startMode;
@@ -230,7 +253,7 @@ export const UI = {
         this._processModalQueue();
     },
 
-    _buildLiveMatch(m, meta) {
+    _buildLiveMatch(m, meta = {}) {
         const overlay = document.createElement('div');
         overlay.className = 'modal-overlay';
 
@@ -252,6 +275,7 @@ export const UI = {
                 <div class="live-progress"><div class="live-progress-fill" id="live-fill"></div></div>
             </div>
             ${meta.led && meta.led.length ? `<div class="led-board" aria-label="Reclameborden"><div class="led-track"><span>${meta.led.map(n => UTILS.escapeHtml(n).toUpperCase()).join(' &nbsp;•&nbsp; ')}</span><span aria-hidden="true">${meta.led.map(n => UTILS.escapeHtml(n).toUpperCase()).join(' &nbsp;•&nbsp; ')}</span></div></div>` : ''}
+            <div class="halftime-panel" id="halftime-panel" style="display:none"></div>
             <div class="live-feed" id="live-feed"><div class="live-kickoff">🏟️ De wedstrijd begint...</div></div>
             <div class="modal-footer">
                 <button class="secondary" id="live-speed">⏩ Sneller</button>
@@ -262,8 +286,11 @@ export const UI = {
         document.body.appendChild(overlay);
 
         // Events voorbereiden (kunnen strings zijn uit oude saves)
-        const events = (m.events || []).map(e => typeof e === 'string' ? { min: parseInt(e.match(/(\d+)'/)?.[1] || 0), type: 'other', side: 'home', text: e } : e);
-        events.sort((a, b) => a.min - b.min);
+        const prep = list => (list || []).map(e => typeof e === 'string' ? { min: parseInt(e.match(/(\d+)'/)?.[1] || 0), type: 'other', side: 'home', text: e } : e).sort((a, b) => a.min - b.min);
+        let events = prep(m.events);
+        // Rustbeslissingen: na 45' pauzeren tot de speler gekozen heeft
+        const ht = meta.halftime || null;
+        let htState = ht ? 'first' : 'none'; // first -> waiting -> second
 
         let minute = 0;
         let speed = 140; // ms per minuut (~13 sec totaal)
@@ -290,7 +317,78 @@ export const UI = {
             feed.prepend(row);
         };
 
+        const panel = box.querySelector('#halftime-panel');
+
+        const showHalftime = () => {
+            clearInterval(timer);
+            minute = 45;
+            elMin.textContent = "45' — Rust";
+            elFill.style.width = "50%";
+            while(eventIdx < events.length && events[eventIdx].min <= 45) applyEvent(events[eventIdx++]);
+            htState = 'waiting';
+            btnSpeed.style.display = 'none';
+            btnSkip.style.display = 'none';
+            const info = ht.info || {};
+            const choice = { tactic: info.tactic, talk: 'none', subOut: '', subIn: '' };
+            const hurt = (info.lineup || []).find(p => p.hurt);
+            if(hurt) choice.subOut = hurt.id;
+            const tactBtns = Object.entries(CONFIG.tactics).map(([k, t]) => {
+                const b = info.oppStyle ? Engine.getTacticBonus(k, info.oppStyle) : 0;
+                const tip = b > 0 ? ' ✅' : b < 0 ? ' ❌' : '';
+                return `<button type="button" class="chip ${k === choice.tactic ? 'active' : ''}" data-ht-tactic="${k}">${t.name}${tip}</button>`;
+            }).join('');
+            const talks = [['none', 'Niets zeggen', 'Geen effect'], ['encourage', 'Aanmoedigen', 'Iets meer kracht (veel als je achter staat)'],
+                           ['calm', 'Rustig blijven', 'Minder kansen tegen, iets minder aanval'], ['rant', 'Uitbrander', 'Gok: flink beter of juist slechter']];
+            const talkBtns = talks.map(([k, l, d]) => `<button type="button" class="ht-talk ${k === 'none' ? 'active' : ''}" data-ht-talk="${k}"><strong>${l}</strong><span>${d}</span></button>`).join('');
+            const outOpts = (info.lineup || []).map(p => `<option value="${p.id}" ${p.id === choice.subOut ? 'selected' : ''}>${p.hurt ? '🚑 ' : ''}${p.pos} · ${UTILS.escapeHtml(p.name)} (${p.ovr})</option>`).join('');
+            const inOpts = (info.bench || []).map(p => `<option value="${p.id}">${p.pos} · ${UTILS.escapeHtml(p.name)} (${p.ovr})</option>`).join('');
+            const score = `${info.my ?? 0} - ${info.their ?? 0}`;
+            const verdictTxt = info.oppStyle ? `${UTILS.escapeHtml(info.oppName)} speelt <strong>${CONFIG.tactics[info.oppStyle].name}</strong>` : '';
+            panel.innerHTML = `
+                <div class="ht-title">⏸️ Rust — jij ${score}</div>
+                <div class="ht-section"><div class="ht-label">Tactiek ${verdictTxt ? `<span class="muted">· ${verdictTxt}</span>` : ''}</div><div class="chips">${tactBtns}</div></div>
+                <div class="ht-section"><div class="ht-label">Peptalk</div><div class="ht-talks">${talkBtns}</div></div>
+                <div class="ht-section"><div class="ht-label">Wissel ${hurt ? `<span style="color:#ef4444">· ${UTILS.escapeHtml(hurt.name)} is geblesseerd</span>` : ''}</div>
+                    <div class="ht-subs">
+                        <select id="ht-out" aria-label="Speler eruit"><option value="">Geen wissel</option>${outOpts}</select>
+                        <span class="muted">⇄</span>
+                        <select id="ht-in" aria-label="Speler erin" ${inOpts ? '' : 'disabled'}><option value="">${inOpts ? 'Kies invaller' : 'Geen bankspelers'}</option>${inOpts}</select>
+                    </div></div>
+                <button class="primary ht-go" id="ht-go">▶ Start tweede helft</button>`;
+            panel.style.display = 'block';
+            panel.querySelectorAll('[data-ht-tactic]').forEach(b => b.onclick = () => {
+                choice.tactic = b.dataset.htTactic;
+                panel.querySelectorAll('[data-ht-tactic]').forEach(x => x.classList.toggle('active', x === b));
+            });
+            panel.querySelectorAll('[data-ht-talk]').forEach(b => b.onclick = () => {
+                choice.talk = b.dataset.htTalk;
+                panel.querySelectorAll('[data-ht-talk]').forEach(x => x.classList.toggle('active', x === b));
+            });
+            panel.querySelector('#ht-go').onclick = () => {
+                choice.subOut = panel.querySelector('#ht-out').value;
+                choice.subIn = panel.querySelector('#ht-in').value;
+                if(!(choice.subOut && choice.subIn)) { choice.subOut = ''; choice.subIn = ''; }
+                const full = ht.resolve(choice);
+                panel.style.display = 'none';
+                htState = 'second';
+                if(full) {
+                    m = full;
+                    events = prep(full.events);
+                    eventIdx = events.filter(e => e.min <= 45).length;
+                }
+                btnSpeed.style.display = '';
+                btnSkip.style.display = '';
+                const row = document.createElement('div');
+                row.className = 'live-event live-note';
+                row.textContent = "▶ Tweede helft" + (full && full.note && full.note.includes('Na rust') ? ' — ' + full.note.split(' · ').filter(n => /Na rust|Wissel|💬/.test(n)).join(' · ') : '');
+                feed.prepend(row);
+                timer = setInterval(tick, speed);
+            };
+        };
+
         const finish = () => {
+            if(htState === 'first') { showHalftime(); return; }
+            if(htState === 'waiting') return;
             clearInterval(timer);
             minute = 90;
             elMin.textContent = "90' — Einde";
@@ -301,7 +399,8 @@ export const UI = {
             if(m.note) {
                 const noteRow = document.createElement('div');
                 noteRow.className = 'live-event live-note';
-                noteRow.textContent = m.note;
+                // Na rustkeuzes staan die al in de feed: toon dan alleen het tactiekoordeel
+                noteRow.textContent = ht ? String(m.note).split(' · ')[0] : m.note;
                 feed.prepend(noteRow);
             }
             btnSpeed.style.display = 'none';
@@ -311,6 +410,7 @@ export const UI = {
 
         const tick = () => {
             minute++;
+            if(htState === 'first' && minute >= 45) { showHalftime(); return; }
             if(minute > 90) { finish(); return; }
             elMin.textContent = minute + "'";
             elFill.style.width = (minute / 90 * 100) + "%";

@@ -206,6 +206,78 @@ export const CareerMethods = {
     },
 
     // ------------------------------------------------------------------
+    // SEIZOENSOVERZICHT
+    // ------------------------------------------------------------------
+    // Beginstand van het seizoen onthouden (budget en ratings), voor het overzicht
+    snapshotSeasonStart() {
+        const s = Store.state;
+        s.club.seasonStartBudget = s.club.budget;
+        s.club.seasonStartClub = s.club.name;
+        (s.team || []).forEach(p => { p.seasonStartOvr = p.ovr; });
+    },
+
+    buildSeasonReview() {
+        const s = Store.state;
+        const h = (s.history || [])[s.history.length - 1];
+        if(!h || h.season !== s.game.season) return null;
+        const me = s.club.name;
+        const res = (s.seasonResults || []);
+        let w = 0, d = 0, l = 0, gf = 0, ga = 0, best = null;
+        res.forEach(r => {
+            const home = r.home === me;
+            const f = home ? r.score[0] : r.score[1], a = home ? r.score[1] : r.score[0];
+            gf += f; ga += a;
+            if(f > a) w++; else if(f < a) l++; else d++;
+            if(f > a && (!best || (f - a) > best.diff || ((f - a) === best.diff && f > best.f)))
+                best = { diff: f - a, f, a, opp: home ? r.away : r.home, home, text: `${r.home} ${r.score[0]}-${r.score[1]} ${r.away}` };
+        });
+        const ids = new Set((s.team || []).map(p => p.id));
+        const scorers = Object.entries(s.topScorers || {}).filter(([id]) => ids.has(id)).map(([, v]) => v).sort((a, b) => b.goals - a.goals);
+        const top = scorers[0] || null;
+        const growth = (s.team || []).filter(p => typeof p.seasonStartOvr === 'number')
+            .map(p => ({ name: p.name, from: p.seasonStartOvr, to: p.ovr, gain: p.ovr - p.seasonStartOvr }))
+            .sort((a, b) => b.gain - a.gain)[0] || null;
+        const bestPlayer = [...(s.team || [])].sort((a, b) => (b.ovr + (b.form || 0)) - (a.ovr + (a.form || 0)))[0];
+        const ach = ACHIEVEMENTS.filter(a => s.career && s.career.achievements[a.id] && s.career.achievements[a.id].season === s.game.season)
+            .map(a => ({ icon: a.icon, name: a.name }));
+        const sameClub = !s.club.seasonStartClub || s.club.seasonStartClub === s.club.name;
+        return {
+            season: s.game.season, club: me, division: h.division, rank: h.rank, points: h.points, result: h.result,
+            w, d, l, gf, ga, biggestWin: best ? best.text : null,
+            topScorer: top ? { name: top.name, goals: top.goals } : null,
+            bestPlayer: bestPlayer ? { name: bestPlayer.name, ovr: bestPlayer.ovr, pos: bestPlayer.pos } : null,
+            grower: growth && growth.gain > 0 ? growth : null,
+            money: sameClub && typeof s.club.seasonStartBudget === 'number' ? s.club.budget - s.club.seasonStartBudget : null,
+            achievements: ach, objective: h.objective
+        };
+    },
+
+    showSeasonReview(r) {
+        if(!r) return;
+        const esc = UTILS.escapeHtml;
+        const tile = (label, value, sub = '') => `<div class="review-tile"><div class="tile-label">${label}</div><div class="review-value">${value}</div>${sub ? `<div class="tile-sub">${sub}</div>` : ''}</div>`;
+        const resCol = /Kampioen|Promotie/.test(r.result) ? '#22c55e' : /Degradatie|Ontslagen/.test(r.result) ? '#ef4444' : 'var(--text-main)';
+        const html = `<div class="season-review">
+            <div class="review-hero">
+                ${UTILS.getClubBadge(r.club, 56)}
+                <div><div class="review-club">${esc(r.club)}</div><div class="muted" style="font-size:12px">${UTILS.getLeagueName(r.division)}</div></div>
+                <div style="margin-left:auto; text-align:right"><div class="review-rank">${r.rank}e</div><div style="color:${resCol}; font-weight:700; font-size:13px">${esc(r.result)}${r.objective === true ? ' ✅' : r.objective === false ? ' ❌' : ''}</div></div>
+            </div>
+            <div class="review-grid">
+                ${tile('Punten', r.points, `${r.w}W · ${r.d}G · ${r.l}V`)}
+                ${tile('Doelsaldo', `${r.gf}-${r.ga}`, `${r.gf - r.ga >= 0 ? '+' : ''}${r.gf - r.ga}`)}
+                ${r.topScorer ? tile('⚽ Topscorer', esc(r.topScorer.name), `${r.topScorer.goals} goals`) : ''}
+                ${r.bestPlayer ? tile('⭐ Speler van het jaar', esc(r.bestPlayer.name), `${r.bestPlayer.pos} · OVR ${r.bestPlayer.ovr}`) : ''}
+                ${r.grower ? tile('📈 Grootste groeier', esc(r.grower.name), `${r.grower.from} → ${r.grower.to} (+${r.grower.gain})`) : ''}
+                ${r.biggestWin ? tile('💥 Grootste zege', esc(r.biggestWin)) : ''}
+                ${r.money !== null ? tile('💶 Financieel', `${r.money >= 0 ? '+' : ''}${UTILS.fmtMoney(r.money)}`, 'saldo dit seizoen') : ''}
+            </div>
+            ${r.achievements && r.achievements.length ? `<div class="review-ach">🏅 Nieuwe mijlpalen: ${r.achievements.map(a => `${a.icon} ${esc(a.name)}`).join(' · ')}</div>` : ''}
+        </div>`;
+        UI.alert(`📊 Seizoen ${r.season} in beeld`, html);
+    },
+
+    // ------------------------------------------------------------------
     // GEBEURTENISSEN
     // ------------------------------------------------------------------
     // Gemiddeld ongeveer eens per 6-8 speelrondes, nooit twee kort na elkaar.

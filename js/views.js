@@ -3,6 +3,7 @@ import { CONFIG } from './config.js';
 import { UTILS } from './utils.js';
 import { Engine } from './engine.js';
 import { ACHIEVEMENTS } from './career.js';
+import { Cards } from './cards.js';
 
 // Gekozen modus op het startscherm (standaard: makkelijk)
 const UI_startMode = () => (window.UI && window.UI.startMode) || 'easy'; 
@@ -12,7 +13,20 @@ export const Views = {
         const d=document.createElement('div'); d.className="card"; d.style.textAlign="center"; d.style.maxWidth="400px"; d.style.margin="100px auto";
         // Visuele upgrade: Een groot logo boven de titel
         const demoLogo = UTILS.getClubBadge("FC Start", 60);
-        d.innerHTML=`${demoLogo}<h1 style="margin-top:15px">${CONFIG.gameTitle}</h1><p class="muted">Start je carrière.</p><div style="margin:30px 0"><label style="display:block;margin-bottom:10px">Clubnaam</label><input type="text" id="inp-name" value="FC Breda" style="padding:10px;width:100%;border-radius:8px;border:1px solid #444;background:var(--bg-body);color:var(--text-main)"></div>
+        // Save-slots: andere carrières om verder te spelen, of een leeg slot voor een nieuw spel
+        const slots = Store.getSlotSummaries();
+        const slotHtml = `<div style="margin:24px 0 8px; text-align:left">
+            <label style="display:block;margin-bottom:8px; text-align:center">Save-slot</label>
+            <div class="slot-list">${slots.map(sl => sl.info
+                ? `<button type="button" class="slot-item" data-load-slot="${sl.slot}">
+                       ${UTILS.getClubBadge(sl.info.club, 32)}
+                       <span class="slot-text"><strong>Slot ${sl.slot}: ${UTILS.escapeHtml(sl.info.club)}</strong><span class="muted">Seizoen ${sl.info.season} · ${sl.info.unemployed ? 'werkloos' : UTILS.getLeagueShort(sl.info.division)} · week ${sl.info.day}</span></span>
+                       <span class="slot-action">Verder ▶</span></button>`
+                : `<button type="button" class="slot-item ${sl.current ? 'slot-current' : ''}" data-pick-slot="${sl.slot}">
+                       <span class="slot-empty">＋</span>
+                       <span class="slot-text"><strong>Slot ${sl.slot}: leeg</strong><span class="muted">${sl.current ? 'Nieuw spel komt hier' : 'Kies dit slot voor een nieuw spel'}</span></span></button>`).join('')}
+            </div></div>`;
+        d.innerHTML=`${demoLogo}<h1 style="margin-top:15px">${CONFIG.gameTitle}</h1><p class="muted">Start je carrière.</p>${slotHtml}<div style="margin:20px 0"><label style="display:block;margin-bottom:10px">Clubnaam</label><input type="text" id="inp-name" value="FC Breda" style="padding:10px;width:100%;border-radius:8px;border:1px solid #444;background:var(--bg-body);color:var(--text-main)"></div>
             <div style="margin:0 0 25px"><label style="display:block;margin-bottom:10px">Moeilijkheid</label>
                 <div class="mode-picker">${Object.entries(CONFIG.difficulties).map(([k, m]) => `
                     <button type="button" class="mode-option ${(UI_startMode() === k) ? 'mode-active' : ''}" data-start-mode="${k}">
@@ -382,7 +396,12 @@ export const Views = {
 
     Squad() {
         const d=document.createElement('div');
-        let h=`<h2>Jouw Selectie</h2><div class="card"><table><thead><tr><th>Pos</th><th>Naam</th><th>OVR</th><th title="Aanval">AAN</th><th title="Verdediging">VER</th><th title="Snelheid">SNL</th><th>Status</th><th>Contract</th><th>Waarde</th><th>Actie</th></tr></thead><tbody>`;
+        const mode = Store.state.ui.squadView || 'list';
+        const toggle = `<div class="chips" style="margin-bottom:12px">
+            <span class="chip ${mode === 'list' ? 'active' : ''}" data-squad-view="list">☰ Lijst</span>
+            <span class="chip ${mode === 'cards' ? 'active' : ''}" data-squad-view="cards">⭐ Kaarten</span></div>`;
+        if(mode === 'cards') { d.innerHTML = `<h2>Jouw Selectie</h2>${toggle}${this._squadCards()}`; return d; }
+        let h=`<h2>Jouw Selectie</h2>${toggle}<div class="card"><table><thead><tr><th>Pos</th><th>Naam</th><th>OVR</th><th title="Aanval">AAN</th><th title="Verdediging">VER</th><th title="Snelheid">SNL</th><th>Status</th><th>Contract</th><th>Waarde</th><th>Actie</th></tr></thead><tbody>`;
         
         const l = Store.state.lineup || {};
         const inLineup = new Set([l.gk, ...(l.def||[]), ...(l.mid||[]), ...(l.att||[])].filter(Boolean));
@@ -436,6 +455,33 @@ export const Views = {
         });
         d.innerHTML=h+`</tbody></table><p class="muted" style="font-size:12px; margin-top:10px">* Spelers met nog 1 seizoen contract kun je verlengen. Contracten lopen af aan het einde van het seizoen. 🌟 = groot groeipotentieel.</p></div>`;
         return d;
+    },
+
+    // Selectie als spelerskaarten, gesorteerd per linie en rating
+    _squadCards() {
+        const l = Store.state.lineup || {};
+        const inLineup = new Set([l.gk, ...(l.def||[]), ...(l.mid||[]), ...(l.att||[])].filter(Boolean));
+        const order = { GK: 0, DEF: 1, MID: 2, ATT: 3 };
+        const groups = [['GK', 'Keepers'], ['DEF', 'Verdedigers'], ['MID', 'Middenvelders'], ['ATT', 'Aanvallers']];
+        const sorted = [...Store.state.team].sort((a, b) => order[Engine.getPosGroup(a.pos)] - order[Engine.getPosGroup(b.pos)] || b.ovr - a.ovr);
+        let html = '';
+        groups.forEach(([g, label]) => {
+            const ps = sorted.filter(p => Engine.getPosGroup(p.pos) === g);
+            if(!ps.length) return;
+            html += `<h3 style="margin:14px 0 8px">${label} <span class="badge">${ps.length}</span></h3><div class="pc-grid">`;
+            ps.forEach(p => {
+                const pendingSale = (Store.state.pendingSales || []).find(s => s.playerId === p.id);
+                let badge = inLineup.has(p.id) ? '<span class="pc-pill pc-pill-basis">Basis</span>' : '';
+                if(p.injuredWeeks > 0) badge = `<span class="pc-pill pc-pill-bad">🚑 ${p.injuredWeeks}</span>`;
+                else if(p.suspended > 0) badge = '<span class="pc-pill pc-pill-bad">🟥</span>';
+                if(pendingSale) badge = '<span class="pc-pill pc-pill-warn">Verkocht</span>';
+                const years = p.contractYears ?? 1;
+                const footer = `<span>${UTILS.fmtMoney(p.wage)}/wk</span><span style="${years <= 1 ? 'color:#ef4444;font-weight:700' : ''}">${years} szn</span>`;
+                html += Cards.render(p, { badge, footer });
+            });
+            html += `</div>`;
+        });
+        return html + `<p class="muted" style="font-size:12px; margin-top:12px">Brons &lt; 60 · Zilver 60-69 · Goud 70-79 · Elite 80+. Verkopen en verlengen doe je in de lijstweergave.</p>`;
     },
 
     TransferMarket() {
@@ -492,12 +538,34 @@ export const Views = {
             offersHtml += `</div>`;
         } else { offersHtml = `<div class="card" style="padding:15px; text-align:center; color:#aaa">Geen openstaande biedingen.</div>`; }
 
-        let marketHtml = `<h3>🛒 Spelers Kopen</h3><div class="card"><table><thead><tr><th>Pos</th><th>Naam</th><th>OVR</th><th>Van</th><th>Waarde Indicatie</th><th>Actie</th></tr></thead><tbody>`;
+        // --- SCOUTINGNETWERK ---
+        const scouts = Engine.ensureScouting();
+        const regionRows = Object.entries(CONFIG.scoutRegions).map(([k, r]) => {
+            const active = !!scouts[k];
+            const count = Store.state.market.filter(p => Engine.regionOf(p) === k).length;
+            const action = k === 'nl' ? `<span class="muted" style="font-size:11px">Thuisland</span>`
+                : active ? `<button class="secondary scout-btn" onclick="Engine.fireScout('${k}')">Ontslaan</button>`
+                : `<button class="primary scout-btn" onclick="Engine.hireScout('${k}')">+ ${UTILS.fmtMoney(Engine.scoutCost(k))}/wk</button>`;
+            return `<div class="scout-row ${active ? 'scout-on' : ''}">
+                <span class="scout-flag">${r.icon}</span>
+                <span class="scout-name"><strong>${r.name}</strong><span class="muted">${active ? '✅ gescout' : 'schatting'} · ${count} op de markt</span></span>
+                ${action}</div>`;
+        }).join('');
+        const activeCount = Object.keys(CONFIG.scoutRegions).filter(k => scouts[k]).length;
+        const unknownCount = Store.state.market.filter(p => !Engine.isScouted(p)).length;
+        const scoutHtml = `<details class="card scout-card"${Store.state.ui.scoutOpen ? ' open' : ''} ontoggle="Store.state.ui.scoutOpen=this.open">
+            <summary><strong>🔎 Scoutingnetwerk</strong> <span class="muted">· ${activeCount}/${Object.keys(CONFIG.scoutRegions).length} regio's · ${unknownCount} speler${unknownCount === 1 ? '' : 's'} niet gescout</span></summary>
+            <p class="muted" style="font-size:12px">Zonder scout in een regio zie je alleen een schatting van ${CONFIG.scoutRangeWidth} punten breed. Losse speler scouten: ${UTILS.fmtMoney(Engine.singleScoutCost())} (🔎).</p>
+            <div class="scout-list">${regionRows}</div></details>`;
+
+        let marketHtml = `${scoutHtml}<h3>🛒 Spelers Kopen</h3><div class="card"><table><thead><tr><th>Pos</th><th>Naam</th><th>OVR</th><th>Van</th><th>Waarde Indicatie</th><th>Actie</th></tr></thead><tbody>`;
         Store.state.market.forEach(p=>{
-            let c=p.ovr>=70?"color:#22c55e":"";
-            const min = Math.round(p.value * 0.9); const max = Math.round(p.value * 1.3);
+            const known = Engine.isScouted(p);
+            let c = known && p.ovr>=70 ? "color:#22c55e" : "";
+            let min = Math.round(p.value * 0.9), max = Math.round(p.value * 1.3);
+            if(!known) { const [lo, hi] = Engine.ratingRange(p); min = Math.round(lo * lo * 25 * 0.9); max = Math.round(hi * hi * 25 * 1.3); }
             const face = UTILS.getPlayerFace(p.id);
-            const potentialTag = (p.potential && p.potential >= p.ovr + 10) ? ` <span title="Groot potentieel" style="font-size:11px">🌟</span>` : "";
+            const potentialTag = (known && p.potential && p.potential >= p.ovr + 10) ? ` <span title="Groot potentieel" style="font-size:11px">🌟</span>` : "";
             marketHtml+=`<tr>
                 <td><span class="pill ${p.pos === 'K' ? 'pill-gk' : ''}">${p.pos}</span></td>
                 <td>
@@ -506,10 +574,10 @@ export const Views = {
                         <div><strong>${p.flag || ''} ${p.name}</strong>${potentialTag}<br><span class="muted">${p.age} jr</span></div>
                     </div>
                 </td>
-                <td style="${c};font-weight:bold">${p.ovr}</td>
+                <td style="${c};font-weight:bold">${known ? p.ovr : `<span class="ovr-range" title="Schatting: niet gescout">${Engine.ovrLabel(p)}</span>`}</td>
                 <td class="muted" style="font-size:12px">${p.fromClub || '-'}</td>
                 <td class="money">${UTILS.fmtMoney(min)} - ${UTILS.fmtMoney(max)}</td>
-                <td><button class="primary btn-bid" data-id="${p.id}">Bied</button></td>
+                <td><div style="display:flex; gap:4px"><button class="primary btn-bid" data-id="${p.id}">Bied</button>${known ? '' : `<button class="secondary" title="Scout deze speler (${UTILS.fmtMoney(Engine.singleScoutCost())})" onclick="Engine.scoutPlayer('${p.id}')">🔎</button>`}</div></td>
             </tr>`;
         });
         marketHtml+=`</tbody></table></div>`;
@@ -730,7 +798,7 @@ export const Views = {
         for(let i=1;i<=5;i++) c+=`<span class="chip ${v===i?'active':''}" onclick="Store.state.ui.viewDivision=${i};UI.render()">${UTILS.getLeagueShort(i)}</span>`; 
         c+="</div>"; 
         
-        let h=`<h2>Competitie</h2><div class="card">${c}<table><thead><tr><th>#</th><th>Club</th><th>G</th><th>W</th><th>G</th><th>V</th><th>DS</th><th>Pt</th></tr></thead><tbody>`; 
+        let h=`<h2>Competitie</h2><div class="card">${c}<table class="league-table"><thead><tr><th>#</th><th>Club</th><th>G</th><th>W</th><th>G</th><th>V</th><th>DS</th><th>Pt</th></tr></thead><tbody>`; 
         let t=[...Store.state.competitions[v]].sort((a,b)=>b.pts-a.pts||b.gd-a.gd); 
         
         t.forEach((x,i)=>{
@@ -739,13 +807,21 @@ export const Views = {
             if(v > 1 && i < 2) { rowClass += " promo"; }
             if(v < 5 && i >= t.length - 2) { rowClass += " rele"; }
 
-            // VISUAL UPDATE: Badge toevoegen
             const badge = UTILS.getClubBadge(x.name, 28);
             const gdColor = x.gd > 0 ? "color:#22c55e" : (x.gd < 0 ? "color:#ef4444" : "");
+            // Stijger/daler t.o.v. vorige speelronde
+            let move = '<span class="rank-move"></span>';
+            if(x.prevRank && x.played > 1) {
+                const delta = x.prevRank - (i + 1);
+                if(delta > 0) move = `<span class="rank-move up" title="${delta} plek${delta > 1 ? 'ken' : ''} gestegen">▲</span>`;
+                else if(delta < 0) move = `<span class="rank-move down" title="${-delta} plek${delta < -1 ? 'ken' : ''} gedaald">▼</span>`;
+            }
+            const isRival = x.id === Store.state.club.rivalId && v === Store.state.club.division;
+            const formDots = (x.form || []).map(f => `<span class="form-dot form-dot-${f}" title="${f === 'W' ? 'Winst' : f === 'V' ? 'Verlies' : 'Gelijk'}"></span>`).join('');
 
-            h+=`<tr class="${rowClass}">
-                <td>${i+1}</td>
-                <td><div class="club-row">${badge} <span>${x.name}</span></div></td>
+            h+=`<tr class="${rowClass}${isRival ? ' rival-row' : ''}">
+                <td><div class="rank-cell">${i+1}${move}</div></td>
+                <td><div class="club-row">${badge} <div style="min-width:0"><span>${UTILS.escapeHtml(x.name)}</span>${isRival ? ' <span class="rival-tag" title="Jouw rivaal">🔥</span>' : ''}${formDots ? `<div class="form-dots">${formDots}</div>` : ''}</div></div></td>
                 <td>${x.played}</td><td>${x.won}</td><td>${x.draw}</td><td>${x.lost}</td>
                 <td style="${gdColor}">${x.gd > 0 ? '+' : ''}${x.gd}</td>
                 <td><strong>${x.pts}</strong></td>
@@ -755,6 +831,7 @@ export const Views = {
         <div style="display:flex; gap:15px; margin-top:12px; font-size:11px" class="muted">
             ${v > 1 ? '<span><span class="legend-dot" style="background:#22c55e"></span> Promotie</span>' : ''}
             ${v < 5 ? '<span><span class="legend-dot" style="background:#ef4444"></span> Degradatie</span>' : ''}
+            <span>🔥 Rivaal</span><span><span class="form-dot form-dot-W"></span><span class="form-dot form-dot-G"></span><span class="form-dot form-dot-V"></span> Vorm</span>
         </div></div>`;
         d.innerHTML=h; 
         return d; 
@@ -897,8 +974,8 @@ export const Views = {
                 else if(h.result === "Ontslagen") badgeColor = "#f97316";
                 let cupTxt = h.cup || "-"; 
                 
-                rows += `<tr>
-                    <td>Seizoen ${h.season}</td>
+                rows += `<tr${h.review ? ` data-review-season="${h.season}" style="cursor:pointer" title="Bekijk het seizoensoverzicht"` : ''}>
+                    <td>Seizoen ${h.season}${h.review ? ' 📊' : ''}</td>
                     <td>${h.teamName || '-'}</td>
                     <td>Divisie ${h.division}</td>
                     <td># ${h.rank}</td>
@@ -963,6 +1040,27 @@ export const Views = {
         d.innerHTML = `
         <h2>⚙️ Instellingen</h2>
         ${careerCard}
+        <div class="card">
+            <h3>⏸️ Rustbeslissingen</h3>
+            <p class="muted" style="font-size:13px">Pauzeer je wedstrijden in de rust om je tactiek te wijzigen, een peptalk te geven of te wisselen.</p>
+            <label style="display:flex; align-items:center; gap:10px; cursor:pointer"><input type="checkbox" id="chk-halftime" ${Store.state.ui.halftimeChoices !== false ? 'checked' : ''} onchange="Store.state.ui.halftimeChoices=this.checked; Store.save()"> Aan</label>
+        </div>
+
+        <div class="card">
+            <h3>💾 Save-slots</h3>
+            <p class="muted" style="font-size:13px">Je kunt drie carrières naast elkaar spelen. Je huidige spel wordt automatisch bewaard als je wisselt.</p>
+            <div class="slot-list">${Store.getSlotSummaries().map(sl => `
+                <div class="slot-item ${sl.current ? 'slot-current' : ''}" style="cursor:default">
+                    ${sl.info ? UTILS.getClubBadge(sl.info.club, 32) : '<span class="slot-empty">＋</span>'}
+                    <span class="slot-text"><strong>Slot ${sl.slot}${sl.info ? ': ' + UTILS.escapeHtml(sl.info.club) : ': leeg'}${sl.current ? ' (huidig)' : ''}</strong>
+                        <span class="muted">${sl.info ? `Seizoen ${sl.info.season} · ${sl.info.unemployed ? 'werkloos' : UTILS.getLeagueShort(sl.info.division)} · week ${sl.info.day}` : 'Nog geen spel'}</span></span>
+                    ${sl.current ? '' : `<span style="display:flex; gap:6px">
+                        <button class="${sl.info ? 'primary' : 'secondary'}" style="font-size:12px" data-load-slot="${sl.slot}">${sl.info ? 'Laden' : 'Nieuw spel'}</button>
+                        ${sl.info ? `<button class="danger" style="font-size:12px" data-delete-slot="${sl.slot}" aria-label="Wis slot ${sl.slot}">🗑️</button>` : ''}</span>`}
+                </div>`).join('')}
+            </div>
+        </div>
+
         <div class="card">
             <h3>💾 Save exporteren</h3>
             <p class="muted" style="font-size:13px">Genereer een save-code om je carrière over te zetten naar een ander apparaat (bijv. van PC naar telefoon), of als back-up.</p>
