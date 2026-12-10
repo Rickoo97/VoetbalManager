@@ -30,10 +30,11 @@ export const UI = {
         const t = e.target;
 
         // --- GLOBAL BUTTONS (ID Check met closest voor veiligheid) ---
-        if(t.closest('#btn-continue')) {
+        const playBtn = t.closest('#btn-continue, [data-play-match]');
+        if(playBtn) {
             // Focus loslaten: anders start Enter/spatie (bijv. om een melding te sluiten)
             // nóg een speelronde. En niet doorspelen zolang er meldingen open staan.
-            t.closest('#btn-continue').blur();
+            playBtn.blur();
             if(this.modalOpen || this.modalQueue.length > 0) return;
             if(Store.state.ui.currentTab !== 'welcome') Engine.processMatchday();
             return;
@@ -53,6 +54,7 @@ export const UI = {
         // --- NAV VANUIT "MEER" MENU (mobiel) ---
         const navBtn = t.closest('[data-nav-tab]');
         if(navBtn) {
+            e.preventDefault(); // ook voor <a href="#"> links
             Store.state.ui.currentTab = navBtn.dataset.navTab;
             const ov = t.closest('.modal-overlay');
             if(ov) this.closeModal(ov);
@@ -427,6 +429,40 @@ export const UI = {
     applyTheme() { 
         // Schakelt de CSS class op de body in/uit
         document.body.classList.toggle('light-mode', Store.state.ui.theme==='light'); 
+        this.applyClubTheme();
+    },
+
+    // Clubkleuren als accentkleur van de hele app (knoppen, menu, header, live-score).
+    // Te donkere of te lichte kleuren worden vervangen door de tweede clubkleur,
+    // en de tekstkleur op een accentvlak wordt gekozen op basis van contrast.
+    applyClubTheme() {
+        const root = document.documentElement.style;
+        const light = Store.state.ui.theme === 'light';
+        const hasClub = Store.state.ui.currentTab !== 'welcome' && Store.state.team && Store.state.team.length > 0 && !(Store.state.manager && Store.state.manager.unemployed);
+        const toRgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+        const toHex = ([r, g, b]) => '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+        const lum = h => { const [r, g, b] = toRgb(h).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+        const mix = (h, target, amt) => { const a = toRgb(h), b = toRgb(target); return toHex(a.map((v, i) => v + (b[i] - v) * amt)); };
+        const usable = h => { const L = lum(h); return L > 0.06 && L < 0.8; }; // niet bijna zwart of wit
+
+        let main = '#22c55e', sec = '#1e293b';
+        if(hasClub) {
+            const c = Engine.getClubColors(Store.state.club.name);
+            main = c.main; sec = c.sec;
+        }
+        const accent = usable(main) ? main : (usable(sec) ? sec : '#22c55e');
+        const L = lum(accent);
+        root.setProperty('--accent', accent);
+        root.setProperty('--accent-hover', mix(accent, '#000000', 0.15));
+        root.setProperty('--accent-contrast', L > 0.35 ? '#0b1220' : '#ffffff');
+        // Accent als tekst: op een lichte achtergrond donkerder, op een donkere achtergrond lichter maken
+        root.setProperty('--accent-text', light ? (L > 0.25 ? mix(accent, '#000000', 0.4) : accent) : (L < 0.12 ? mix(accent, '#ffffff', 0.35) : accent));
+        const [r, g, b] = toRgb(accent);
+        root.setProperty('--accent-soft', `rgba(${r},${g},${b},0.14)`);
+        root.setProperty('--club-main', accent);
+        root.setProperty('--club-sec', sec);
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if(meta) meta.setAttribute('content', light ? '#ffffff' : '#0f172a');
     },
 
     updateThemeBtn() { 
@@ -451,6 +487,7 @@ export const UI = {
 
         this.renderNav(); 
         this.updateThemeBtn();
+        this.applyClubTheme();
         
         const tab = Store.state.ui.currentTab;
         const cont = this.elements.app;

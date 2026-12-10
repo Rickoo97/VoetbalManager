@@ -1,6 +1,7 @@
 import { Store } from './store.js';
 import { UI } from './ui.js';
 import { Engine } from './engine.js'; // Nodig om hem op window te zetten
+import { startIconObserver } from './icons.js';
 
 // 1. Maak Engine globaal beschikbaar (voor de onclick="" in HTML strings)
 window.Engine = Engine;
@@ -11,6 +12,7 @@ window.UI = UI;
 document.addEventListener('DOMContentLoaded', () => {
     Store.init();
     UI.init();
+    startIconObserver(); // emoji in de interface -> iconen (js/icons.js)
 });
 
 // 3. PWA: service worker registreren (offline spelen + installeerbaar)
