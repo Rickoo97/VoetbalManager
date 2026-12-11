@@ -1538,7 +1538,7 @@ processMatchday(opts = {}) {
             UI.alert("🔴 Rode cijfers!", `Je club staat <strong>${UTILS.fmtMoney(Store.state.club.budget)}</strong> in het rood.<br><br>
                 - Je betaalt elke week <strong>${Math.round(CONFIG.economy.debtInterestPerWeek*100)}% rente</strong> over de schuld.<br>
                 - Je hebt een <strong>transferverbod</strong>: je kunt geen spelers kopen.<br>
-                - Het bestuur verliest elke week vertrouwen (ook als je sportief op koers ligt).<br><br>
+                - Het bestuur verliest vertrouwen zolang de schuld niet daalt (goede resultaten verzachten dat).<br><br>
                 Verkoop spelers of verlaag de salariskosten.`);
         } else if(Store.state.club.budget >= 0 && Store.state.club.inDebt) {
             Store.state.club.inDebt = false;
@@ -1654,27 +1654,40 @@ processMatchday(opts = {}) {
             
         const myRank = table.findIndex(t => t.id === Store.state.club.id) + 1;
         
-        const inDebt = Store.state.club.budget < 0;
-        if(myRank <= board.objectiveRank) {
-            // Bij schulden geen extra vertrouwen, ook al lig je op koers
-            if(!inDebt) board.confidence = Math.min(100, board.confidence + 2);
-        } else {
-            // Hoe ver zit je eronder?
-            const diff = myRank - board.objectiveRank;
-            let penalty = 2;
-            if(diff > 5) penalty = 5; // Zware straf als je stijf onderaan staat
-            
-            board.confidence = Math.max(0, board.confidence - penalty);
+        const club = Store.state.club;
+        const inDebt = club.budget < 0;
+        const onTarget = myRank <= board.objectiveRank;
+        const margin = board.objectiveRank - myRank; // positief = beter dan de eis
+
+        // 1. Sportief: dit weegt het zwaarst
+        let sport;
+        if(onTarget) sport = (margin >= 3 || myRank <= 2) ? 3 : 2;
+        else sport = (myRank - board.objectiveRank > 5) ? -5 : -2;
+
+        // 2. Financieel: straf naar verhouding van de schuld (in weken salaris),
+        //    geen straf als de schuld deze week kleiner werd, en gehalveerd
+        //    als je ruim boven de eis presteert.
+        let money = 0;
+        const prevBudget = typeof board.lastBudget === 'number' ? board.lastBudget : club.budget;
+        if(inDebt) {
+            const wages = Math.max(1, Store.state.team.reduce((sum, p) => sum + (p.wage || 0), 0));
+            const weeks = -club.budget / wages;
+            money = weeks > 10 ? -3 : weeks > 4 ? -2 : -1;
+            if(club.budget > prevBudget) money = 0;          // je lost af: het bestuur ziet het
+            else if(onTarget && margin >= 3) money = Math.ceil(money / 2);
+        }
+        board.lastBudget = club.budget;
+        board.lastSport = sport; board.lastMoney = money;
+
+        let next = board.confidence + sport + money;
+        // Wie op koers ligt, wordt niet om geld alleen ontslagen
+        if(onTarget) next = Math.max(next, Math.min(board.confidence, 35));
+        board.confidence = Math.max(0, Math.min(100, next));
+
+        if(inDebt && money < 0 && board.confidence < 50) {
+            UI.toast(onTarget ? "⚠️ Bestuur: sportief top, maar werk de schuld weg!" : "⚠️ Het bestuur eist dat je de schulden wegwerkt!");
         }
 
-        // Rode cijfers? Het bestuur wordt onrustig.
-        if(inDebt) {
-            board.confidence = Math.max(0, board.confidence - 3);
-            if(board.confidence > 0 && board.confidence < 30) {
-                UI.toast("⚠️ Het bestuur eist dat je de schulden wegwerkt!");
-            }
-        }
-        
         // ONTSLAG: geen game over meer, maar het einde van dit dienstverband
         if(board.confidence <= 0) {
             this.getSacked();
