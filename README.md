@@ -1,4 +1,4 @@
-# ⚽ Online Voetbal Manager — v3.21
+# ⚽ Online Voetbal Manager — v3.22
 
 Een snelle, moderne voetbalmanagement-sim die volledig in de browser draait.
 Geen installatie, geen back-end: je speelt meteen, ook offline en op je telefoon als app.
@@ -34,6 +34,10 @@ Geen installatie, geen back-end: je speelt meteen, ook offline en op je telefoon
 
 ### ⚽ Competitie & wedstrijden
 * **5 divisies** met promotie en degradatie. Divisie 1 en 2 hebben echte clubnamen (seizoen '24/'25).
+* **Spelersprofiel en potentieel**: tik op een speler voor zijn potentieel (★ en een schatting die nauwkeuriger wordt met een beter trainingscomplex), zijn groeigrafiek en clubstatistieken. Jonge spelers groeien sneller met speeltijd; laatbloeiers en stagnerende talenten zorgen voor verrassingen.
+* **Europa Cup**: de top 4 van de Eredivisie en de bekerwinnaar plaatsen zich. Groepsfase met 4 clubs, daarna kwartfinale, halve finale en finale, met flinke premies.
+* **Clubhistorie**: prijzenkast, records (grootste zege, langste reeks, meeste punten) en de spelers met de meeste duels en goals. Legendes bij 100 duels of 40 goals.
+* **Tutorial**: een checklist "Eerste stappen" en een tip bij elk scherm, aan en uit te zetten bij Instellingen.
 * **Live-wedstrijden** op een 2D-veld: bal en spelers in clubkleuren, tribunes die vollopen naar het publiek (derby = uitverkocht), momentumgrafiek met tijdlijn, live statistieken (balbezit, schoten, kaarten), goal-animatie met het gezicht van de scorer, reclameborden langs het veld en snelheid 1x/2x/4x of alleen hoogtepunten.
 * **Wedstrijdengine:** teamsterkte, thuisvoordeel, moraal, spelersvorm en tactiek (4-3-3, 4-4-2, 5-3-2 met een steen-papier-schaar-effect).
 * **KNVB Beker** voor clubs uit Divisie 1–3, met premies per ronde en strafschoppenreeksen.
@@ -98,6 +102,9 @@ Open daarna `http://localhost:8000`.
 | `js/sponsorship.js` | Sponsorplekken, reclameborden, contracten en het tenue |
 | `js/store.js` | Opslaan, laden en het omzetten van oude saves |
 | `js/ui.js` | Navigatie, meldingen en de live-wedstrijd |
+| `js/europe.js` | Europa Cup: plaatsing, groepsfase en knock-out |
+| `js/clubhistory.js` | Clubhistorie, records, legendes en het spelersprofiel met potentieel |
+| `js/tutorial.js` | Checklist en tips voor nieuwe managers |
 | `js/matchview.js` | Wedstrijdweergave: veld, tribunes, momentum, statistieken en goal-animatie |
 | `js/views.js` | Alle schermen |
 | `js/utils.js` | Hulpfuncties (geld, logo's, shuffle) |

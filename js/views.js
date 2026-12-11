@@ -128,7 +128,7 @@ export const Views = {
             hero = `<div class="hero-match">
                 <div class="hero-top">
                     <span>Speelronde ${next.day} · ${UTILS.getLeagueName(c.division)}</span>
-                    <span style="display:flex; gap:6px">${derby ? `<span class="hero-tag derby">🔥 Derby</span>` : ''}${cupToday ? `<span class="hero-tag cup">🏆 + Beker</span>` : ''}</span>
+                    <span style="display:flex; gap:6px">${derby ? `<span class="hero-tag derby">🔥 Derby</span>` : ''}${cupToday ? `<span class="hero-tag cup">🏆 + Beker</span>` : ''}${Engine.getNextEuropeMatch()?.day === S.game.day ? `<span class="hero-tag cup">🇪🇺 + Europa</span>` : ''}</span>
                 </div>
                 <div class="hero-teams">${team(left)}<div class="hero-vs">VS</div>${team(right)}</div>
                 <div class="hero-info">
@@ -159,6 +159,11 @@ export const Views = {
         else if(freeSlots.length > 0) alerts.push(`<div class="alert-row info" data-nav-tab="sponsors">🤝 <span>${(s => s.charAt(0).toUpperCase() + s.slice(1))(freeSlots.map(t => CONFIG.sponsorSlots[t].short.toLowerCase()).join(', '))} nog vrij</span></div>`);
         const expiring = S.team.filter(p => p.contractYears <= 1 && !Engine.hasPendingSale(p.id));
         if(expiring.length > 0 && S.game.day >= 10) alerts.push(`<div class="alert-row warn" data-nav-tab="squad">📝 <span><strong>${expiring.length} aflopend${expiring.length > 1 ? 'e contracten' : ' contract'}</strong>: ${expiring.slice(0, 3).map(p => esc(p.name)).join(', ')}${expiring.length > 3 ? ' …' : ''}</span></div>`);
+        const eu = Engine.getNextEuropeMatch();
+        if(eu) {
+            const inDays = eu.day - S.game.day;
+            alerts.unshift(`<div class="alert-row info" data-nav-tab="europa">🇪🇺 <span><strong>Europa Cup</strong> ${inDays <= 0 ? 'vandaag' : `over ${inDays} speeldag${inDays > 1 ? 'en' : ''}`}: ${esc(eu.label)} tegen ${eu.opp.flag} ${esc(eu.opp.name)}</span></div>`);
+        }
         const alertsHtml = alerts.length ? `<div class="alert-list">${alerts.join('')}</div>` : '';
 
         // ---------- 3. TEGELS ----------
@@ -394,6 +399,74 @@ export const Views = {
         return d;
     },
 
+    Europe() {
+        const d = document.createElement('div');
+        const e = Store.state.europe;
+        const esc = UTILS.escapeHtml;
+        if(!Engine.isInEurope()) {
+            d.innerHTML = `<h2>🇪🇺 Europa Cup</h2><div class="card" style="text-align:center; padding:26px"><div style="font-size:40px">🌍</div>
+                <h3>Nog geen Europees voetbal</h3><p class="muted">Eindig in de <strong>top 4 van de Eredivisie</strong> of win de <strong>KNVB Beker</strong> om je volgend seizoen te plaatsen.</p></div>`;
+            return d;
+        }
+        const P = CONFIG.europe, myId = Store.state.club.id;
+        const next = Engine.getNextEuropeMatch();
+        const status = e.stage === 'won' ? `<div class="eu-status won">🏆 Europa Cup-winnaar!</div>`
+            : e.stage === 'out' ? `<div class="eu-status out">Uitgeschakeld (${esc(e.result || '')})</div>`
+            : next ? `<div class="eu-status">Volgende: <strong>${esc(next.label)}</strong> tegen ${next.opp.flag} <strong>${esc(next.opp.name)}</strong> · speeldag ${next.day} · ${next.isHome ? 'thuis' : 'uit'}</div>` : '';
+        const rows = Engine.sortedGroup().map((t, i) => `<tr class="${t.isYou ? 'row-me' : ''}"><td>${i + 1}</td><td><div class="club-row">${t.isYou ? UTILS.getClubBadge(t.name, 22) : `<span style="font-size:18px">${t.flag}</span>`}<span>${esc(t.name)}</span></div></td><td>${t.played}</td><td>${t.gf - t.ga > 0 ? '+' : ''}${t.gf - t.ga}</td><td><strong>${t.pts}</strong></td></tr>`).join('');
+        const fx = e.fixtures.filter(f => f.h === myId || f.a === myId).map(f => {
+            const h = e.group.find(t => t.id === f.h), a = e.group.find(t => t.id === f.a);
+            return `<div class="eu-fx"><span class="muted">Dag ${f.day}</span><span>${esc(h.name)} - ${esc(a.name)}</span><strong>${f.score ? f.score.join(' - ') : '-'}</strong></div>`;
+        }).join('');
+        const ko = e.ko.map(k => `<div class="eu-fx"><span class="muted">${k.round}</span><span>${k.opp.flag} ${esc(k.opp.name)} (${k.isHome ? 'thuis' : 'uit'})</span><strong style="color:${k.score ? (k.win ? '#22c55e' : '#ef4444') : 'inherit'}">${k.score ? k.score.join(' - ') + (k.shootout ? ` <span class="muted" style="font-size:11px">(${k.shootout.join('-')} n.s.)</span>` : '') : 'dag ' + k.day}</strong></div>`).join('');
+        d.innerHTML = `<h2>🇪🇺 Europa Cup</h2>
+            <div class="card"><div class="muted" style="font-size:12px">Geplaatst als ${esc(e.reason)} · verdiend: <strong>${UTILS.fmtMoney(e.prize)}</strong></div>${status}</div>
+            <div class="card"><h3 style="margin-top:0">Groep</h3><table><thead><tr><th>#</th><th>Club</th><th>G</th><th>DS</th><th>Pt</th></tr></thead><tbody>${rows}</tbody></table>
+                <p class="muted" style="font-size:12px">De top 2 gaat door naar de kwartfinale.</p>${fx}</div>
+            ${ko ? `<div class="card"><h3 style="margin-top:0">Knock-out</h3>${ko}</div>` : ''}
+            <div class="card"><h3 style="margin-top:0">Premies</h3><div class="muted" style="font-size:13px; line-height:1.7">
+                Deelname: <strong>${UTILS.fmtMoney(P.participation)}</strong> · winst/gelijk in de groep: <strong>${UTILS.fmtMoney(P.groupWin)}</strong> / <strong>${UTILS.fmtMoney(P.groupDraw)}</strong><br>
+                Groep overleefd: <strong>${UTILS.fmtMoney(P.advance)}</strong> · kwartfinale gewonnen: <strong>${UTILS.fmtMoney(P.koWins[0])}</strong> · halve finale: <strong>${UTILS.fmtMoney(P.koWins[1])}</strong><br>
+                Finale: winnaar <strong>${UTILS.fmtMoney(P.koWins[2])}</strong> (+12 reputatie), verliezer <strong>${UTILS.fmtMoney(P.runnerUp)}</strong></div></div>`;
+        return d;
+    },
+
+    ClubHistory() {
+        const d = document.createElement('div');
+        const esc = UTILS.escapeHtml;
+        const h = Engine.ensureClubHistory();
+        const name = Store.state.club.name;
+        const t = h.trophies || [];
+        const majors = t.filter(x => x.major).length;
+        const shelf = t.length ? `<div class="trophy-shelf">${[...t].reverse().map(x => `<div class="trophy ${x.major ? 'major' : ''}"><div class="trophy-ic">${x.icon}</div><div class="trophy-l">${esc(x.label)}</div><div class="muted" style="font-size:11px">Seizoen ${x.season}</div></div>`).join('')}</div>`
+            : `<p class="muted">De prijzenkast is nog leeg. Pak een titel, promotie of beker!</p>`;
+        const players = Object.entries(h.players || {}).map(([id, r]) => ({ id, ...r }));
+        const inTeam = new Set((Store.state.team || []).map(p => p.id));
+        const legendRow = (r, i, val) => `<tr><td>${i + 1}</td><td><strong>${esc(r.flag || '')} ${esc(r.name)}</strong>${Engine.isLegend(r) ? ' <span class="legend-tag">Legende</span>' : ''}${inTeam.has(r.id) ? ' <span class="muted" style="font-size:11px">• speelt nog</span>' : ''}<br><span class="muted" style="font-size:11px">${r.pos} · S${r.first}${r.last && r.last !== r.first ? '–S' + r.last : ''}</span></td><td style="text-align:right"><strong>${val(r)}</strong></td></tr>`;
+        const byApps = [...players].sort((a, b) => b.apps - a.apps).slice(0, 10);
+        const byGoals = [...players].filter(r => r.goals > 0).sort((a, b) => b.goals - a.goals).slice(0, 5);
+        const R = h.records || {};
+        const rec = (icon, label, val, sub) => `<div class="rec"><div class="rec-ic">${icon}</div><div><div class="muted" style="font-size:11px">${label}</div><div class="rec-v">${val}</div>${sub ? `<div class="muted" style="font-size:11px">${sub}</div>` : ''}</div></div>`;
+        const records = [
+            R.bigWin && rec('💥', 'Grootste overwinning', R.bigWin.score, `tegen ${esc(R.bigWin.opp)} · ${esc(R.bigWin.comp)} · S${R.bigWin.season}`),
+            R.bigLoss && rec('🥶', 'Zwaarste nederlaag', R.bigLoss.score, `tegen ${esc(R.bigLoss.opp)} · S${R.bigLoss.season}`),
+            R.mostGoals && rec('🎆', 'Doelpuntrijkste duel', R.mostGoals.score, `tegen ${esc(R.mostGoals.opp)} · S${R.mostGoals.season}`),
+            R.bestStreak && rec('🔥', 'Langste zegereeks', `${R.bestStreak.n} duels`, `seizoen ${R.bestStreak.season}`),
+            R.bestUnbeaten && rec('🛡️', 'Langst ongeslagen', `${R.bestUnbeaten.n} duels`, `seizoen ${R.bestUnbeaten.season}`),
+            R.mostPts && rec('📈', 'Meeste punten', `${R.mostPts.pts} pt`, `${esc(R.mostPts.league)} · S${R.mostPts.season}`),
+            R.bestRank && rec('🏔️', 'Hoogste klassering', `${R.bestRank.rank}e`, `${esc(R.bestRank.league)} · S${R.bestRank.season}`),
+            R.seasonTopScorer && rec('👟', 'Meeste goals in een seizoen', `${R.seasonTopScorer.goals}`, `${esc(R.seasonTopScorer.name)} · S${R.seasonTopScorer.season}`)
+        ].filter(Boolean).join('');
+        d.innerHTML = `<h2>🏛️ Clubhistorie</h2>
+            <div class="card club-hero">${UTILS.getClubBadge(name, 56)}<div><div class="hero-team-name" style="font-size:22px">${esc(name)}</div><div class="muted" style="font-size:12px">Onder jouw leiding sinds seizoen ${h.since} · ${t.length} prijs${t.length === 1 ? '' : 'zen'}${majors ? ` (${majors} hoofdprijs${majors === 1 ? '' : 'zen'})` : ''}</div></div></div>
+            <div class="card"><h3 style="margin-top:0">🏆 Prijzenkast</h3>${shelf}</div>
+            <div class="card"><h3 style="margin-top:0">📜 Records</h3>${records ? `<div class="rec-grid">${records}</div>` : '<p class="muted">Speel wedstrijden om records te vestigen.</p>'}</div>
+            <div class="card"><h3 style="margin-top:0">⭐ Meeste duels</h3>${byApps.length ? `<table><tbody>${byApps.map((r, i) => legendRow(r, i, x => x.apps)).join('')}</tbody></table>` : '<p class="muted">Nog geen wedstrijden gespeeld.</p>'}</div>
+            <div class="card"><h3 style="margin-top:0">⚽ Topscorers aller tijden</h3>${byGoals.length ? `<table><tbody>${byGoals.map((r, i) => legendRow(r, i, x => x.goals)).join('')}</tbody></table>` : '<p class="muted">Nog geen doelpunten.</p>'}
+                <p class="muted" style="font-size:12px">Legende: 100+ duels of 40+ goals voor de club.</p></div>`;
+        return d;
+    },
+
     Squad() {
         const d=document.createElement('div');
         const mode = Store.state.ui.squadView || 'list';
@@ -440,7 +513,7 @@ export const Views = {
                 <td>
                     <div class="club-row">
                         ${face}
-                        <div><strong>${p.flag || ''} ${p.name}</strong>${potentialTag}${UTILS.formArrow(p.form)}<br><span class="muted">${p.age} jr • ${UTILS.fmtMoney(p.wage)}/wk</span></div>
+                        <div data-player-profile="${p.id}" style="cursor:pointer"><strong>${p.flag || ''} ${p.name}</strong>${potentialTag}${UTILS.formArrow(p.form)}<br><span class="muted">${p.age} jr • ${UTILS.fmtMoney(p.wage)}/wk</span></div>
                     </div>
                 </td>
                 <td style="${c};font-weight:bold">${p.ovr}</td>
@@ -453,7 +526,7 @@ export const Views = {
                 <td>${btnAction}</td>
             </tr>`;
         });
-        d.innerHTML=h+`</tbody></table><p class="muted" style="font-size:12px; margin-top:10px">* Spelers met nog 1 seizoen contract kun je verlengen. Contracten lopen af aan het einde van het seizoen. 🌟 = groot groeipotentieel.</p></div>`;
+        d.innerHTML=h+`</tbody></table><p class="muted" style="font-size:12px; margin-top:10px">* Tik op een speler voor zijn profiel, potentieel en groeigrafiek. Spelers met nog 1 seizoen contract kun je verlengen. Contracten lopen af aan het einde van het seizoen. 🌟 = groot groeipotentieel.</p></div>`;
         return d;
     },
 
@@ -477,11 +550,11 @@ export const Views = {
                 if(pendingSale) badge = '<span class="pc-pill pc-pill-warn">Verkocht</span>';
                 const years = p.contractYears ?? 1;
                 const footer = `<span>${UTILS.fmtMoney(p.wage)}/wk</span><span style="${years <= 1 ? 'color:#ef4444;font-weight:700' : ''}">${years} szn</span>`;
-                html += Cards.render(p, { badge, footer });
+                html += `<div data-player-profile="${p.id}" style="cursor:pointer">${Cards.render(p, { badge, footer })}</div>`;
             });
             html += `</div>`;
         });
-        return html + `<p class="muted" style="font-size:12px; margin-top:12px">Brons &lt; 60 · Zilver 60-69 · Goud 70-79 · Elite 80+. Verkopen en verlengen doe je in de lijstweergave.</p>`;
+        return html + `<p class="muted" style="font-size:12px; margin-top:12px">Brons &lt; 60 · Zilver 60-69 · Goud 70-79 · Elite 80+. Tik op een kaart voor het profiel en potentieel. Verkopen en verlengen doe je in de lijstweergave.</p>`;
     },
 
     TransferMarket() {
@@ -995,7 +1068,7 @@ export const Views = {
                     <td># ${h.rank}</td>
                     <td>${h.points}</td>
                     <td><span class="badge" style="background:${badgeColor}; color:#000">${h.result}</span>${h.objective === true ? ' ✅' : h.objective === false ? ' ❌' : ''}</td>
-                    <td><strong>${cupTxt}</strong></td> 
+                    <td><strong>${cupTxt}</strong>${h.europe ? `<br><span class="muted" style="font-size:11px">🇪🇺 ${h.europe}</span>` : ''}</td> 
                 </tr>`;
             });
             content = `<div class="card"><table><thead><tr><th>Seizoen</th><th>Club</th><th>Divisie</th><th>Pos</th><th>Pt</th><th>Res</th><th>Beker</th></tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -1054,6 +1127,12 @@ export const Views = {
         d.innerHTML = `
         <h2>⚙️ Instellingen</h2>
         ${careerCard}
+        <div class="card">
+            <h3>🧭 Tutorial & tips</h3>
+            <p class="muted" style="font-size:13px">Korte uitleg bovenaan elk scherm en de checklist "Eerste stappen" op het overzicht.</p>
+            <label style="display:flex; align-items:center; gap:10px; cursor:pointer"><input type="checkbox" id="chk-tips" ${Store.state.tutorial && Store.state.tutorial.tips ? 'checked' : ''} onchange="if(!Store.state.tutorial) Store.state.tutorial={checklist:false,tips:true,visited:{},flags:{},tipsSeen:{}}; Store.state.tutorial.tips=this.checked; Store.save()"> Tips tonen</label>
+            <button class="secondary" style="margin-top:10px" onclick="Store.state.tutorial={checklist:true,tips:true,visited:{},flags:{},tipsSeen:{}}; Store.state.ui.currentTab='dashboard'; Store.save(); UI.render()">↺ Tutorial opnieuw starten</button>
+        </div>
         <div class="card">
             <h3>⏸️ Rustbeslissingen</h3>
             <p class="muted" style="font-size:13px">Pauzeer je wedstrijden in de rust om je tactiek te wijzigen, een peptalk te geven of te wisselen.</p>

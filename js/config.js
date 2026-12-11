@@ -1,5 +1,5 @@
 export const CONFIG = {
-    version: "3.21.0", 
+    version: "3.22.0", 
     gameTitle: "Online Voetbal Manager",
     startBudget: 150000,
     currency: "€",
@@ -11,6 +11,8 @@ export const CONFIG = {
     prizePerPlace: { 1: 110000, 2: 70000, 3: 40000, 4: 22000, 5: 14000 },
 
     // KNVB Beker: premie per gewonnen ronde (1/8, kwart, halve, finale) en voor de verliezend finalist
+    // Europa Cup: startpremie, per groepswinst/gelijkspel, doorgaan, winst kwartfinale/halve finale/finale
+    europe: { participation: 400000, groupWin: 120000, groupDraw: 40000, advance: 500000, koWins: [600000, 1000000, 2500000], runnerUp: 1200000 },
     cupPrizes: { rounds: [40000, 75000, 125000, 300000], runnerUp: 125000 },
 
     // Moeilijkheidsgraad (kies je bij een nieuw spel)
