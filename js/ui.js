@@ -3,6 +3,7 @@ import { Views } from './views.js';
 import { Engine } from './engine.js';
 import { UTILS } from './utils.js';
 import { CONFIG } from './config.js';
+import { MatchView, SPEEDS } from './matchview.js';
 
 export const UI = {
     elements: {},
@@ -261,6 +262,11 @@ export const UI = {
 
         const homeBadge = UTILS.getClubBadge(m.home, 40);
         const awayBadge = UTILS.getClubBadge(m.away, 40);
+        if(!Store.state.ui) Store.state.ui = {};
+        let speedMode = String(Store.state.ui.liveSpeed || '1');
+        if(!['1', '2', '4', 'hl'].includes(speedMode)) speedMode = '1';
+        const speedBtns = [['1', '1x'], ['2', '2x'], ['4', '4x'], ['hl', '✨ Hoogtepunten']]
+            .map(([k, l]) => `<button type="button" class="lp-speed-btn ${k === speedMode ? 'active' : ''}" data-live-speed="${k}">${l}</button>`).join('');
 
         const box = document.createElement('div');
         box.className = 'modal-content live-box';
@@ -276,39 +282,54 @@ export const UI = {
                 <div class="live-minute" id="live-minute">0'</div>
                 <div class="live-progress"><div class="live-progress-fill" id="live-fill"></div></div>
             </div>
-            ${meta.led && meta.led.length ? `<div class="led-board" aria-label="Reclameborden"><div class="led-track"><span>${meta.led.map(n => UTILS.escapeHtml(n).toUpperCase()).join(' &nbsp;•&nbsp; ')}</span><span aria-hidden="true">${meta.led.map(n => UTILS.escapeHtml(n).toUpperCase()).join(' &nbsp;•&nbsp; ')}</span></div></div>` : ''}
+            ${MatchView.html(m, meta)}
+            <div class="lp-speed" id="live-speed" role="group" aria-label="Snelheid">${speedBtns}</div>
             <div class="halftime-panel" id="halftime-panel" style="display:none"></div>
+            <div class="lp-tabs" role="tablist">
+                <button type="button" class="lp-tab active" data-live-tab="feed">Verslag</button>
+                <button type="button" class="lp-tab" data-live-tab="stats">Statistieken</button>
+            </div>
             <div class="live-feed" id="live-feed"><div class="live-kickoff">🏟️ De wedstrijd begint...</div></div>
+            <div class="lp-stats" id="lp-stats" style="display:none">${MatchView.statsHtml()}</div>
             <div class="modal-footer">
-                <button class="secondary" id="live-speed">⏩ Sneller</button>
                 <button class="secondary" id="live-skip">Overslaan</button>
                 <button class="primary" id="live-done" style="display:none">Doorgaan</button>
             </div>`;
         overlay.appendChild(box);
         document.body.appendChild(overlay);
 
-        // Events voorbereiden (kunnen strings zijn uit oude saves)
-        const prep = list => (list || []).map(e => typeof e === 'string' ? { min: parseInt(e.match(/(\d+)'/)?.[1] || 0), type: 'other', side: 'home', text: e } : e).sort((a, b) => a.min - b.min);
-        let events = prep(m.events);
+        const mv = MatchView.init(box, m, meta);
+
+        // Events voorbereiden (kunnen strings zijn uit oude saves) + sfeer-gebeurtenissen
+        const prep = list => (list || []).map(e => typeof e === 'string' ? { min: parseInt(e.match(/(\d+)'/)?.[1] || 0), type: 'other', side: 'home', text: e } : e);
+        const merge = (match) => [...prep(match.events), ...mv.flavor()].sort((a, b) => a.min - b.min || (a.flavor ? 1 : 0) - (b.flavor ? 1 : 0));
+        let events = merge(m);
+        const applied = new Set();
+        const keyOf = ev => `${ev.min}|${ev.type}|${ev.text}`;
         // Rustbeslissingen: na 45' pauzeren tot de speler gekozen heeft
         const ht = meta.halftime || null;
         let htState = ht ? 'first' : 'none'; // first -> waiting -> second
 
         let minute = 0;
-        let speed = 140; // ms per minuut (~13 sec totaal)
         let eventIdx = 0;
         let hGoals = 0, aGoals = 0;
+        let finished = false;
         const elMin = box.querySelector('#live-minute');
         const elFill = box.querySelector('#live-fill');
         const elH = box.querySelector('#live-h');
         const elA = box.querySelector('#live-a');
         const feed = box.querySelector('#live-feed');
-        const btnSpeed = box.querySelector('#live-speed');
+        const statsPane = box.querySelector('#lp-stats');
+        const speedRow = box.querySelector('#live-speed');
         const btnSkip = box.querySelector('#live-skip');
         const btnDone = box.querySelector('#live-done');
         let timer = null;
+        const stop = () => { clearTimeout(timer); timer = null; };
 
-        const applyEvent = (ev) => {
+        const applyEvent = (ev, quiet = false) => {
+            const k = keyOf(ev);
+            if(applied.has(k)) return 0;
+            applied.add(k);
             if(ev.type === 'goal') {
                 if(ev.side === 'home') hGoals++; else aGoals++;
                 elH.textContent = hGoals; elA.textContent = aGoals;
@@ -317,18 +338,43 @@ export const UI = {
             row.className = `live-event live-event-${ev.type || 'other'}`;
             row.textContent = ev.text;
             feed.prepend(row);
+            return mv.onEvent(ev, [hGoals, aGoals], quiet, speedMode);
         };
+
+        // Tabs: verslag / statistieken
+        box.querySelectorAll('[data-live-tab]').forEach(b => b.onclick = () => {
+            box.querySelectorAll('[data-live-tab]').forEach(x => x.classList.toggle('active', x === b));
+            const stats = b.dataset.liveTab === 'stats';
+            feed.style.display = stats ? 'none' : '';
+            statsPane.style.display = stats ? '' : 'none';
+        });
+
+        // Snelheid: 1x/2x/4x of alleen hoogtepunten (rustige minuten vliegen voorbij)
+        const delay = () => {
+            if(speedMode !== 'hl') return SPEEDS[speedMode] || 140;
+            const near = events.some(e => e.min > minute && e.min <= minute + 2 && e.type !== 'other');
+            return near ? 230 : 12;
+        };
+        const schedule = (extra = 0) => { stop(); timer = setTimeout(tick, delay() + extra); };
+        speedRow.querySelectorAll('[data-live-speed]').forEach(b => b.onclick = () => {
+            speedMode = b.dataset.liveSpeed;
+            Store.state.ui.liveSpeed = speedMode;
+            speedRow.querySelectorAll('[data-live-speed]').forEach(x => x.classList.toggle('active', x === b));
+            if(timer) schedule();
+        });
 
         const panel = box.querySelector('#halftime-panel');
 
         const showHalftime = () => {
-            clearInterval(timer);
+            stop();
             minute = 45;
             elMin.textContent = "45' — Rust";
             elFill.style.width = "50%";
-            while(eventIdx < events.length && events[eventIdx].min <= 45) applyEvent(events[eventIdx++]);
+            while(eventIdx < events.length && events[eventIdx].min <= 45) applyEvent(events[eventIdx++], true);
+            mv.setMinute(45, true);
+            mv.resetBall();
             htState = 'waiting';
-            btnSpeed.style.display = 'none';
+            speedRow.style.display = 'none';
             btnSkip.style.display = 'none';
             const info = ht.info || {};
             const choice = { tactic: info.tactic, talk: 'none', subOut: '', subIn: '' };
@@ -358,6 +404,7 @@ export const UI = {
                     </div></div>
                 <button class="primary ht-go" id="ht-go">▶ Start tweede helft</button>`;
             panel.style.display = 'block';
+            panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
             panel.querySelectorAll('[data-ht-tactic]').forEach(b => b.onclick = () => {
                 choice.tactic = b.dataset.htTactic;
                 panel.querySelectorAll('[data-ht-tactic]').forEach(x => x.classList.toggle('active', x === b));
@@ -375,27 +422,33 @@ export const UI = {
                 htState = 'second';
                 if(full) {
                     m = full;
-                    events = prep(full.events);
-                    eventIdx = events.filter(e => e.min <= 45).length;
+                    mv.setMatch(full);
+                    events = merge(full);
+                    eventIdx = 0;
                 }
-                btnSpeed.style.display = '';
+                speedRow.style.display = '';
                 btnSkip.style.display = '';
                 const row = document.createElement('div');
                 row.className = 'live-event live-note';
                 row.textContent = "▶ Tweede helft" + (full && full.note && full.note.includes('Na rust') ? ' — ' + full.note.split(' · ').filter(n => /Na rust|Wissel|💬/.test(n)).join(' · ') : '');
                 feed.prepend(row);
-                timer = setInterval(tick, speed);
+                // Doelpunten uit 41'-45' die pas na de rust berekend werden, alsnog tonen
+                while(eventIdx < events.length && events[eventIdx].min <= 45) applyEvent(events[eventIdx++], true);
+                schedule();
             };
         };
 
         const finish = () => {
             if(htState === 'first') { showHalftime(); return; }
-            if(htState === 'waiting') return;
-            clearInterval(timer);
+            if(htState === 'waiting' || finished) return;
+            finished = true;
+            stop();
             minute = 90;
             elMin.textContent = "90' — Einde";
             elFill.style.width = "100%";
-            while(eventIdx < events.length) applyEvent(events[eventIdx++]);
+            while(eventIdx < events.length) applyEvent(events[eventIdx++], true);
+            mv.setMinute(90, true);
+            mv.resetBall();
             // Eindscore forceren (voor het geval events niet compleet zijn)
             elH.textContent = m.score[0]; elA.textContent = m.score[1];
             if(m.note) {
@@ -405,30 +458,29 @@ export const UI = {
                 noteRow.textContent = ht ? String(m.note).split(' · ')[0] : m.note;
                 feed.prepend(noteRow);
             }
-            btnSpeed.style.display = 'none';
+            speedRow.style.display = 'none';
             btnSkip.style.display = 'none';
             btnDone.style.display = 'inline-block';
         };
 
         const tick = () => {
+            if(!overlay.isConnected) { stop(); return; }
             minute++;
             if(htState === 'first' && minute >= 45) { showHalftime(); return; }
             if(minute > 90) { finish(); return; }
             elMin.textContent = minute + "'";
             elFill.style.width = (minute / 90 * 100) + "%";
+            mv.setMinute(minute);
+            let pause = 0;
             while(eventIdx < events.length && events[eventIdx].min <= minute) {
-                applyEvent(events[eventIdx++]);
+                pause = Math.max(pause, applyEvent(events[eventIdx++]));
             }
+            schedule(pause);
         };
 
-        timer = setInterval(tick, speed);
-        btnSpeed.onclick = () => {
-            clearInterval(timer);
-            speed = Math.max(25, speed / 2.5);
-            timer = setInterval(tick, speed);
-        };
+        schedule();
         btnSkip.onclick = finish;
-        btnDone.onclick = () => this.closeModal(overlay);
+        btnDone.onclick = () => { stop(); this.closeModal(overlay); };
     },
 
     closeModal(overlay) {

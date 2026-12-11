@@ -1340,8 +1340,9 @@ playCupMatch() {
             away: opp.name,
             score: res,
             events: matchData.events,
-            note: matchData.note
-        }, { competition: `KNVB Beker — ${roundName}`, stadium: this.getStadiumName(), led: this.getLedNames(true) });
+            note: matchData.note,
+            flow: matchData.flow
+        }, { competition: `KNVB Beker — ${roundName}`, stadium: this.getStadiumName(), led: this.getLedNames(true), ...this.getLiveMeta(Store.state.club, opp, true) });
 
         // 6. Resultaat afhandelen
         const prizes = CONFIG.cupPrizes; // prijzengeld per gewonnen ronde
@@ -1559,10 +1560,11 @@ processMatchday(opts = {}) {
             this._pendingReport = report;
             const pm = this._pendingMatch;
             const iAmHome = pm.h.id === Store.state.club.id;
-            UI.showLiveMatch({ home: pm.h.name, away: pm.a.name, score: pm.first.score, events: pm.first.events, note: '' }, {
+            UI.showLiveMatch({ home: pm.h.name, away: pm.a.name, score: pm.first.score, events: pm.first.events, note: '', flow: pm.first.flow, day: Store.state.game.day }, {
                 competition: UTILS.getLeagueName(Store.state.club.division),
                 stadium: this.getStadiumName(iAmHome ? null : pm.h.name),
                 led: this.getLedNames(iAmHome),
+                ...this.getLiveMeta(pm.h, pm.a, iAmHome),
                 halftime: { resolve: (choice) => this.finishPlayerMatch(choice), info: this.getHalftimeInfo() }
             });
             return;
@@ -1625,10 +1627,28 @@ processMatchday(opts = {}) {
             UI.showLiveMatch(myMatch, {
                 competition: UTILS.getLeagueName(Store.state.club.division),
                 stadium: this.getStadiumName(iAmHome ? null : myMatch.home),
-                led: this.getLedNames(iAmHome)
+                led: this.getLedNames(iAmHome),
+                ...this.getLiveMeta(null, null, iAmHome, myMatch)
             });
         }
         UI.toast(`Ronde ${Store.state.game.day-1} voltooid.`);
+    },
+
+    // Extra info voor de live-weergave: welke kant ben jij, tactiek tegenstander, publiek
+    getLiveMeta(h, a, iAmHome, entry = null) {
+        const club = Store.state.club;
+        const oppName = entry ? (iAmHome ? entry.away : entry.home) : (iAmHome ? a : h)?.name;
+        let opp = null, oppDiv = club.division;
+        Object.entries(Store.state.competitions || {}).forEach(([d, teams]) => {
+            const t = (teams || []).find(x => x.name === oppName);
+            if(t && !opp) { opp = t; oppDiv = +d; }
+        });
+        const derby = opp ? this.isDerby(opp.id) : false;
+        let crowd = iAmHome
+            ? 0.42 + 0.08 * (club.facilities?.stadium || 1) + ((club.morale ?? 60) - 50) / 400 + (5 - club.division) * 0.03
+            : 0.5 + (5 - oppDiv) * 0.04;
+        if(derby) crowd += 0.3;
+        return { mySide: iAmHome ? 'home' : 'away', oppTactic: opp?.style || 'neutral', crowd: Math.max(0.2, Math.min(1, crowd)), derby };
     },
 
     determineObjective() {
@@ -2010,6 +2030,7 @@ simulateRound(divNr, report) {
                     score: matchData.score, 
                     events: matchData.events,
                     note: matchData.note,
+                    flow: matchData.flow,
                     isYou: true
                 };
                 Store.state.results.push(entry);
@@ -2271,6 +2292,7 @@ generateNews() {
         let hGoals = st.hGoals || 0;
         let aGoals = st.aGoals || 0;
         let events = [...(st.events || [])];
+        const flow = [...(st.flow || [])]; // druk per blok van 10 min (thuisperspectief, 0..1) voor de live-weergave
         
         let hRed = !!st.hRed;
         let aRed = !!st.aRed;
@@ -2303,6 +2325,10 @@ generateNews() {
             if(isPlayerAway) { aChance += myAtt / 300; hChance -= myDef / 300; }
             // Peptalk 'rustig blijven': tegenstander krijgt minder kansen
             if(opts.myDefBonus) { if(isPlayerHome) aChance -= opts.myDefBonus; else if(isPlayerAway) hChance -= opts.myDefBonus; }
+            if(playerInvolved) {
+                const hc = Math.max(0.01, hChance), ac = Math.max(0.01, aChance);
+                flow[Math.round(block / 10) - 1] = Math.round(hc / (hc + ac) * 100) / 100;
+            }
 
             // Thuis scoort?
             if(Math.random() < hChance) {
@@ -2357,9 +2383,9 @@ generateNews() {
 
         events.sort((x, y) => x.min - y.min);
 
-        return { score: [hGoals, aGoals], events: events, note: note, homeRed: hRed, awayRed: aRed,
+        return { score: [hGoals, aGoals], events: events, note: note, homeRed: hRed, awayRed: aRed, flow,
                  // stand om na de rust verder te spelen
-                 state: { hGoals, aGoals, events, hRed, aRed, hurt: [...alreadyHurt] } };
+                 state: { hGoals, aGoals, events, hRed, aRed, hurt: [...alreadyHurt], flow } };
     },
 
     applyResult(h, a, resultObj) { 

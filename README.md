@@ -1,4 +1,4 @@
-# ⚽ Online Voetbal Manager — v3.18
+# ⚽ Online Voetbal Manager — v3.21
 
 Een snelle, moderne voetbalmanagement-sim die volledig in de browser draait.
 Geen installatie, geen back-end: je speelt meteen, ook offline en op je telefoon als app.
@@ -34,7 +34,7 @@ Geen installatie, geen back-end: je speelt meteen, ook offline en op je telefoon
 
 ### ⚽ Competitie & wedstrijden
 * **5 divisies** met promotie en degradatie. Divisie 1 en 2 hebben echte clubnamen (seizoen '24/'25).
-* **Live-wedstrijden** met tijdlijn, doelpunten, kaarten en blessures, de stadionnaam en een lichtkrant met reclameborden.
+* **Live-wedstrijden** op een 2D-veld: bal en spelers in clubkleuren, tribunes die vollopen naar het publiek (derby = uitverkocht), momentumgrafiek met tijdlijn, live statistieken (balbezit, schoten, kaarten), goal-animatie met het gezicht van de scorer, reclameborden langs het veld en snelheid 1x/2x/4x of alleen hoogtepunten.
 * **Wedstrijdengine:** teamsterkte, thuisvoordeel, moraal, spelersvorm en tactiek (4-3-3, 4-4-2, 5-3-2 met een steen-papier-schaar-effect).
 * **KNVB Beker** voor clubs uit Divisie 1–3, met premies per ronde en strafschoppenreeksen.
 * **Derby's** tegen je vaste rivaal.
@@ -98,6 +98,7 @@ Open daarna `http://localhost:8000`.
 | `js/sponsorship.js` | Sponsorplekken, reclameborden, contracten en het tenue |
 | `js/store.js` | Opslaan, laden en het omzetten van oude saves |
 | `js/ui.js` | Navigatie, meldingen en de live-wedstrijd |
+| `js/matchview.js` | Wedstrijdweergave: veld, tribunes, momentum, statistieken en goal-animatie |
 | `js/views.js` | Alle schermen |
 | `js/utils.js` | Hulpfuncties (geld, logo's, shuffle) |
 | `js/icons.js` | Iconenset (Tabler Icons, MIT) die emoji in de interface vervangt |
