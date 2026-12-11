@@ -1,4 +1,4 @@
-# ⚽ Online Voetbal Manager — v3.22
+# ⚽ Online Voetbal Manager — v3.23
 
 Een snelle, moderne voetbalmanagement-sim die volledig in de browser draait.
 Geen installatie, geen back-end: je speelt meteen, ook offline en op je telefoon als app.
@@ -34,6 +34,8 @@ Geen installatie, geen back-end: je speelt meteen, ook offline en op je telefoon
 
 ### ⚽ Competitie & wedstrijden
 * **5 divisies** met promotie en degradatie. Divisie 1 en 2 hebben echte clubnamen (seizoen '24/'25).
+* **Staf**: neem een assistent-trainer, keeperstrainer, fysiotherapeut, hoofd jeugdopleiding en hoofdscout aan (1-5 sterren). Elk met een eigen effect, salaris en contract; betere staf komt pas als je club en reputatie groeien.
+* **Levende transfermarkt**: AI-clubs kopen en verkopen onderling met echte bedragen, geruchten buiten de window, deadline day met koopjes, huren en verhuren, een doorverkooppercentage en sterspelers die weg willen.
 * **Spelersprofiel en potentieel**: tik op een speler voor zijn potentieel (★ en een schatting die nauwkeuriger wordt met een beter trainingscomplex), zijn groeigrafiek en clubstatistieken. Jonge spelers groeien sneller met speeltijd; laatbloeiers en stagnerende talenten zorgen voor verrassingen.
 * **Europa Cup**: de top 4 van de Eredivisie en de bekerwinnaar plaatsen zich. Groepsfase met 4 clubs, daarna kwartfinale, halve finale en finale, met flinke premies.
 * **Clubhistorie**: prijzenkast, records (grootste zege, langste reeks, meeste punten) en de spelers met de meeste duels en goals. Legendes bij 100 duels of 40 goals.
@@ -102,6 +104,8 @@ Open daarna `http://localhost:8000`.
 | `js/sponsorship.js` | Sponsorplekken, reclameborden, contracten en het tenue |
 | `js/store.js` | Opslaan, laden en het omzetten van oude saves |
 | `js/ui.js` | Navigatie, meldingen en de live-wedstrijd |
+| `js/staff.js` | Staf: rollen, kandidaten, effecten en salarissen |
+| `js/market.js` | Levende transfermarkt: AI-transfers, geruchten, deadline day, huren/verhuren, doorverkoop, ster wil weg |
 | `js/europe.js` | Europa Cup: plaatsing, groepsfase en knock-out |
 | `js/clubhistory.js` | Clubhistorie, records, legendes en het spelersprofiel met potentieel |
 | `js/tutorial.js` | Checklist en tips voor nieuwe managers |

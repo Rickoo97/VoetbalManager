@@ -1056,3 +1056,16 @@ body.light-mode .player-face { border-color: rgba(0,0,0,0.08); }
 .tut-go { margin-left: auto; color: var(--accent-text); font-size: 18px; }
 .link-btn { background: none; border: none; color: var(--text-muted); font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
 .row-me td { background: var(--accent-soft); font-weight: 700; }
+
+/* ===== v3.23: staf & transfermarkt ===== */
+.staff-card h3 { font-size: 17px; }
+.staff-cur { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; background: var(--bg-body); }
+.staff-cur.vacant { border: 1px dashed var(--border); background: none; }
+.staff-eff { font-size: 12px; margin: 6px 0 8px; color: var(--accent-text); }
+.staff-cand { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.deadline-card { background: linear-gradient(90deg, rgba(239,68,68,0.18), rgba(251,191,36,0.15)); border-color: #ef4444; animation: deadline-pulse 1.6s ease-in-out infinite; }
+@keyframes deadline-pulse { 50% { box-shadow: 0 0 0 3px rgba(239,68,68,0.25); } }
+@media (prefers-reduced-motion: reduce) { .deadline-card { animation: none; } }
+.bargain-tag { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: #ef4444; color: #fff; vertical-align: middle; }
+.loan-row, .tn-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px dashed var(--border); font-size: 13px; }
+.ht-advice { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: var(--accent-soft); font-size: 13px; }

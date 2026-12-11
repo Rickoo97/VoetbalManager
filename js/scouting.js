@@ -30,7 +30,7 @@ export const ScoutingMethods = {
 
     singleScoutCost() {
         const f = 6 - Store.state.club.division;
-        return 4000 * f;
+        return Math.round(4000 * f * (1 - 0.5 * (this.staffQ ? this.staffQ('scout') : 0)) / 500) * 500;
     },
 
     isScouted(p) {
@@ -40,7 +40,7 @@ export const ScoutingMethods = {
 
     // Vaste schatting per speler (verandert niet bij opnieuw renderen): 10 punten breed
     ratingRange(p) {
-        const width = CONFIG.scoutRangeWidth || 10;
+        const width = Math.max(2, Math.round((CONFIG.scoutRangeWidth || 10) * (1 - 0.5 * (this.staffQ ? this.staffQ('scout') : 0))));
         const shift = UTILS.hashString(p.id + 'scout') % (width + 1); // 0..width
         const lo = Math.max(20, p.ovr - shift);
         return [lo, lo + width];

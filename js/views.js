@@ -4,6 +4,7 @@ import { UTILS } from './utils.js';
 import { Engine } from './engine.js';
 import { ACHIEVEMENTS } from './career.js';
 import { Cards } from './cards.js';
+import { STAFF_ROLES } from './staff.js';
 
 // Gekozen modus op het startscherm (standaard: makkelijk)
 const UI_startMode = () => (window.UI && window.UI.startMode) || 'easy'; 
@@ -467,6 +468,37 @@ export const Views = {
         return d;
     },
 
+    Staff() {
+        const d = document.createElement('div');
+        const esc = UTILS.escapeHtml;
+        const staff = Engine.ensureStaff();
+        const mkt = Store.state.staffMarket || {};
+        const stars = n => `<span class="pot-stars" style="font-size:14px">${'★'.repeat(n)}<span class="off">${'★'.repeat(5 - n)}</span></span>`;
+        const total = Object.values(staff).reduce((s, m) => s + (m ? m.wage : 0), 0);
+        const qOf = st => Math.max(0, Math.min(1, (st - 1) / 4 * 0.85 + 0.15));
+        const cards = Object.entries(STAFF_ROLES).map(([role, r]) => {
+            const m = staff[role];
+            const cur = m ? `<div class="staff-cur"><div><strong>${esc(m.name)}</strong> ${stars(m.stars)}<div class="muted" style="font-size:12px">${UTILS.fmtMoney(m.wage)}/wk · nog ${m.years} seizoen${m.years > 1 ? 'en' : ''}</div></div>
+                    <button class="secondary" style="font-size:12px" onclick="Engine.fireStaff('${role}')">Ontslaan</button></div>
+                    <div class="staff-eff">✅ ${r.effect(Engine.staffQ(role))}</div>`
+                : `<div class="staff-cur vacant"><span class="muted">Vacature — nu geen effect</span></div>`;
+            const cands = (mkt[role] || []).filter(c => !m || c.stars > m.stars);
+            const list = cands.length ? cands.map(c => `<div class="staff-cand"><div><strong>${esc(c.name)}</strong> ${stars(c.stars)}<div class="muted" style="font-size:11px">${UTILS.fmtMoney(c.wage)}/wk · ${c.years} szn · ${r.effect(qOf(c.stars))}</div></div>
+                    <button class="primary" style="font-size:12px" onclick="Engine.hireStaff('${role}','${c.id}')">${m ? 'Vervang' : 'Neem aan'}</button></div>`).join('')
+                : `<div class="muted" style="font-size:12px; padding:6px 0">Geen betere kandidaten beschikbaar dit seizoen.</div>`;
+            return `<div class="card staff-card"><h3 style="margin-top:0">${r.icon} ${r.name}</h3>${cur}
+                <details ${m ? '' : 'open'}><summary class="muted" style="font-size:12px; cursor:pointer">Kandidaten (${cands.length})</summary>${list}</details></div>`;
+        }).join('');
+        d.innerHTML = `<h2>👔 Staf</h2>
+            <div class="card"><div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap">
+                <div><div class="muted" style="font-size:11px">Staf in dienst</div><div class="tile-value" style="font-size:22px">${Object.values(staff).filter(Boolean).length}/5</div></div>
+                <div><div class="muted" style="font-size:11px">Salarissen</div><div class="tile-value" style="font-size:22px">${UTILS.fmtMoney(total)}/wk</div></div>
+                <div><div class="muted" style="font-size:11px">Max. niveau kandidaten</div><div class="tile-value" style="font-size:22px">${stars(Engine.maxStaffStars())}</div></div></div>
+                <p class="muted" style="font-size:12px; margin-bottom:0">Betere staf komt pas als je club hoger speelt en je reputatie groeit. Nieuwe kandidaten elk seizoen. Aannemen kost 4 weken salaris als tekengeld; ontslaan kost een afkoopsom.</p></div>
+            ${cards}`;
+        return d;
+    },
+
     Squad() {
         const d=document.createElement('div');
         const mode = Store.state.ui.squadView || 'list';
@@ -573,6 +605,9 @@ export const Views = {
             </div>`;
         }
 
+        if(isOpen && Engine.isDeadlineDay()) banner = `<div class="card deadline-card">⏰ <strong>DEADLINE DAY!</strong> Vandaag sluit de window. Clubs doen nog snel zaken en er staan <strong>koopjes</strong> (−15%) op de markt.</div>`;
+        const ms = Engine.ensureMarketState();
+
         // --- LOPENDE TRANSFERS (vooraf afgesproken deals, wachtend op de window) ---
         const pendingIn = Store.state.pendingSignings || [];
         const pendingOut = Store.state.pendingSales || [];
@@ -644,18 +679,38 @@ export const Views = {
                 <td>
                     <div class="club-row">
                         ${face}
-                        <div><strong>${p.flag || ''} ${p.name}</strong>${potentialTag}<br><span class="muted">${p.age} jr</span></div>
+                        <div><strong>${p.flag || ''} ${p.name}</strong>${potentialTag}${p.bargain ? ' <span class="bargain-tag">🔥 Koopje</span>' : ''}<br><span class="muted">${p.age} jr${Engine.canLoanIn(p) ? ' · huurbaar' : ''}</span></div>
                     </div>
                 </td>
                 <td style="${c};font-weight:bold">${known ? p.ovr : `<span class="ovr-range" title="Schatting: niet gescout">${Engine.ovrLabel(p)}</span>`}</td>
                 <td class="muted" style="font-size:12px">${p.fromClub || '-'}</td>
                 <td class="money">${UTILS.fmtMoney(min)} - ${UTILS.fmtMoney(max)}</td>
-                <td><div style="display:flex; gap:4px"><button class="primary btn-bid" data-id="${p.id}">Bied</button>${known ? '' : `<button class="secondary" title="Scout deze speler (${UTILS.fmtMoney(Engine.singleScoutCost())})" onclick="Engine.scoutPlayer('${p.id}')">🔎</button>`}</div></td>
+                <td><div style="display:flex; gap:4px"><button class="primary btn-bid" data-id="${p.id}">Bied</button>${Engine.canLoanIn(p) ? `<button class="secondary" title="Huren tot einde seizoen (${UTILS.fmtMoney(Engine.loanFee(p))})" onclick="Engine.loanIn('${p.id}')">Huur</button>` : ''}${known ? '' : `<button class="secondary" title="Scout deze speler (${UTILS.fmtMoney(Engine.singleScoutCost())})" onclick="Engine.scoutPlayer('${p.id}')">🔎</button>`}</div></td>
             </tr>`;
         });
         marketHtml+=`</tbody></table></div>`;
         
-        d.innerHTML = header + banner + pendingHtml + offersHtml + marketHtml;
+        // --- HUREN & VERHUREN ---
+        const loansIn = Store.state.team.filter(p => p.loan);
+        const canOut = Store.state.team.filter(p => Engine.canLoanOut(p));
+        let loanHtml = `<h3>🔁 Huren & verhuren</h3><div class="card">`;
+        loanHtml += loansIn.length ? loansIn.map(p => `<div class="loan-row"><span>📥 <strong>${p.name}</strong> <span class="muted">(${p.pos}, ${p.ovr}) van ${p.loan.from}</span></span><span class="muted" style="font-size:12px">tot de zomer</span></div>`).join('') : '';
+        loanHtml += (ms.loanedOut || []).map(l => `<div class="loan-row"><span>📤 <strong>${l.player.name}</strong> <span class="muted">(${l.player.pos}, ${l.player.ovr}) bij ${l.club}</span></span><span class="muted" style="font-size:12px">groeit door speeltijd</span></div>`).join('');
+        loanHtml += canOut.length ? `<details style="margin-top:6px"><summary style="cursor:pointer; font-size:13px"><strong>Verhuren</strong> <span class="muted">· jonge bankspelers (t/m 23) krijgen speeltijd en de huurclub betaalt hun salaris</span></summary>
+            ${canOut.map(p => `<div class="loan-row"><span>${p.name} <span class="muted">(${p.age} jr, ${p.pos}, ${p.ovr})</span></span><button class="secondary" style="font-size:12px" onclick="Engine.loanOut('${p.id}')">Verhuur</button></div>`).join('')}</details>`
+            : `<div class="muted" style="font-size:12px">Huur jonge spelers (t/m 24) van clubs uit jouw of een hogere divisie via de knop <strong>Huur</strong> op de markt. Verhuren kan met jonge bankspelers als je selectie groter is dan 16.</div>`;
+        if((ms.sellOn || []).length) loanHtml += `<div style="margin-top:8px; font-size:12px">💶 <strong>Doorverkooppercentages:</strong> ${ms.sellOn.map(c => `${c.name} (${c.pct}%, ${c.club})`).join(' · ')}</div>`;
+        loanHtml += `</div>`;
+
+        // --- TRANSFERNIEUWS ---
+        const log = (ms.transferLog || []).slice(0, 8);
+        const rum = (ms.rumors || []).slice(0, 4);
+        const newsHtml = (log.length || rum.length) ? `<h3>📰 Transfernieuws</h3><div class="card">
+            ${rum.map(r => `<div class="tn-row"><span>🗞️ <strong>${r.name}</strong> <span class="muted">(${r.ovr})</span> ${r.from} → ${r.to}?</span><span class="muted" style="font-size:11px">gerucht</span></div>`).join('')}
+            ${log.map(t => `<div class="tn-row"><span>${t.mine ? '📤' : '✍️'} <strong>${t.name}</strong> <span class="muted">(${t.ovr})</span> ${t.from} → ${t.to}</span><span class="money" style="font-size:12px">${t.fee ? UTILS.fmtMoney(t.fee) : ''}</span></div>`).join('')}
+        </div>` : '';
+
+        d.innerHTML = header + banner + pendingHtml + offersHtml + marketHtml + loanHtml + newsHtml;
         return d;
     },
 
