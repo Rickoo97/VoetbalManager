@@ -17,6 +17,7 @@ export const TIPS = {
     finance: 'Houd je saldo positief: in de rode cijfers betaal je rente, krijg je een transferverbod en wordt het bestuur onrustig.',
     beker: 'De KNVB Beker: knock-out, met premies per ronde. De winnaar plaatst zich ook voor de Europa Cup.',
     europa: 'De Europa Cup: groepsfase met 4 clubs, de top 2 gaat door naar de knock-outfase. Grote premies en veel reputatie!',
+    staff: 'Je staf: een assistent-trainer, keeperstrainer, fysio, hoofd jeugd en hoofdscout maken je club op hun eigen vlak beter. Betere staf komt pas als je club groeit.',
     clubhistory: 'De geschiedenis van je club: prijzenkast, records en de spelers met de meeste duels en goals. Wie 100 duels of 40 goals haalt, wordt een legende.'
 };
 

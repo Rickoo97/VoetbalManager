@@ -241,6 +241,8 @@ export const Store = {
         this.state.history = [];
         this.state.clubHistory = {};
         this.state.europe = null;
+        this.state.staff = {}; this.state.staffMarket = null;
+        this.state.transferLog = []; this.state.rumors = []; this.state.sellOn = []; this.state.loanedOut = [];
         this.state.tutorial = { checklist: true, tips: true, visited: {}, flags: {}, tipsSeen: {} };
         this.state.seasonResults = [];
         this.state.results = [];

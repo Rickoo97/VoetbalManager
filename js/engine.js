@@ -7,7 +7,9 @@ import { SponsorMethods } from './sponsorship.js';
 import { Cards } from './cards.js';
 import { ScoutingMethods } from './scouting.js';
 import { EuropeMethods } from './europe.js';
-import { ClubHistoryMethods } from './clubhistory.js'; 
+import { ClubHistoryMethods } from './clubhistory.js';
+import { StaffMethods } from './staff.js';
+import { MarketMethods } from './market.js'; 
 
 export const Engine = {
     generateSquad(n) { 
@@ -108,7 +110,8 @@ export const Engine = {
                 const idx = Store.state.team.findIndex(p => p.id === s.playerId);
                 if(idx > -1) {
                     Store.state.club.budget += s.amount;
-                    Store.state.team.splice(idx, 1);
+                    const sold = Store.state.team.splice(idx, 1)[0];
+                    this._moveSoldPlayer(sold, s.club);
                     lines.push(`💰 ${s.playerName} → ${s.club} (${UTILS.fmtMoney(s.amount)})`);
                 }
                 if(Store.state.training && Store.state.training.selected) {
@@ -753,42 +756,6 @@ createPlayer(posOverride, ageOverride) {
         return entries;
     },
 
-    // --- AI-ONDERLINGE TRANSFERS (alleen als de window open is) ---
-    simulateAITransfers() {
-        if(!this.isTransferWindowOpen()) return;
-
-        const numTransfers = UTILS.rand(1, 3);
-        for(let i = 0; i < numTransfers; i++) {
-            // Verkoper: willekeurige club met genoeg spelers
-            const dSell = UTILS.rand(1, 5);
-            const sellers = (Store.state.competitions[dSell] || []).filter(t => t.id !== Store.state.club.id && t.squad && t.squad.length > 13);
-            if(sellers.length === 0) continue;
-            const seller = UTILS.choice(sellers);
-            const pIdx = UTILS.rand(0, seller.squad.length - 1);
-            const player = seller.squad[pIdx];
-
-            // Koper: club uit dezelfde of een hogere divisie (met ruimte in de selectie)
-            const dBuy = Math.max(1, dSell - UTILS.rand(0, 1));
-            const buyers = (Store.state.competitions[dBuy] || []).filter(t => t.id !== Store.state.club.id && t.id !== seller.id && t.squad && t.squad.length < 22);
-            if(buyers.length === 0) continue;
-            const buyer = UTILS.choice(buyers);
-
-            seller.squad.splice(pIdx, 1);
-            buyer.squad.push(player);
-            this.recalcTeamStrength(seller);
-            this.recalcTeamStrength(buyer);
-
-            // Als hij op de markt stond, is hij niet langer te koop
-            Store.state.market = Store.state.market.filter(e => e.id !== player.id);
-
-            if(!Store.state.news) Store.state.news = [];
-            const txt = UTILS.choice(CONFIG.newsTemplates.transfer)
-                .replace('[PLAYER]', player.name)
-                .replace('[CLUB]', buyer.name);
-            Store.state.news = [{ id: UTILS.rid(), week: Store.state.game.day, type: 'transfer', text: txt, club: buyer.name }, ...Store.state.news].slice(0, 25);
-        }
-    },
-
     // --- TOPSCORERS ---
     // Houdt per speler het aantal doelpunten dit seizoen bij (alle divisies).
     recordGoals(events, homeTeam, awayTeam) {
@@ -915,14 +882,14 @@ createPlayer(posOverride, ageOverride) {
 
     scoutYouth() {
         if(Store.state.club.facilities.training < 3) return UI.toast("Je hebt Training Level 3 nodig!");
-        const cost = 25000;
-        if(Store.state.club.budget < cost) return UI.toast("Scouten kost € 25.000");
+        const cost = Math.round(25000 * (1 - 0.4 * this.staffQ('youth')) / 500) * 500;
+        if(Store.state.club.budget < cost) return UI.toast(`Scouten kost ${UTILS.fmtMoney(cost)}`);
         Store.state.club.budget -= cost;
         const lvl = Store.state.club.facilities.training;
         const talent = this.createPlayer(null, 15 + UTILS.rand(0,1));
         // Schaal de sub-stats naar het gewenste talentniveau, zodat OVR
         // en att/def/spd consistent blijven. Beter trainingscomplex = beter talent.
-        const targetOvr = 33 + Math.round(lvl * 1.5) + UTILS.rand(0, 12);
+        const targetOvr = 33 + Math.round(lvl * 1.5) + UTILS.rand(0, 12) + Math.round(this.staffQ('youth') * 6);
         const scale = targetOvr / Math.max(1, talent.ovr);
         const clamp = (n) => Math.max(10, Math.min(99, Math.round(n)));
         talent.att = clamp(talent.att * scale);
@@ -931,7 +898,7 @@ createPlayer(posOverride, ageOverride) {
         this.recalcPlayer(talent);
         // Potentieel pas NA het schalen bepalen (anders lag het plafond veel te laag)
         // Jeugdtalenten hebben veel groeiruimte; een beter complex trekt betere talenten aan
-        talent.potential = Math.min(94, talent.ovr + UTILS.rand(10, 30) + Math.max(0, lvl - 3) * 3);
+        talent.potential = Math.min(94, talent.ovr + UTILS.rand(10, 30) + Math.max(0, lvl - 3) * 3 + Math.round(this.staffQ('youth') * 6));
         talent.scoutGrade = this.scoutGradeFor(talent, lvl);
         talent.value = 10000; talent.wage = 100; talent.contractYears = 3;
         Store.state.youthAcademy.push(talent);
@@ -973,6 +940,7 @@ createPlayer(posOverride, ageOverride) {
         let greedFactor = 0.95 + (seed % 31) / 100; // 0.95 - 1.25
         if(p.age < 23) greedFactor += 0.1; // Jong talent is duurder
         if(p.age > 32) greedFactor -= 0.1; // Oude rot is goedkoper
+        if(p.bargain) greedFactor *= 0.85;  // deadline day-koopje
         return Math.round(p.value * greedFactor);
     },
 
@@ -1081,6 +1049,7 @@ placeBid(id) {
     extendContract(id) {
         const p = Store.state.team.find(x => x.id === id);
         if(!p) return;
+        if(p.loan) return UI.toast("Een huurling gaat aan het einde van het seizoen terug.");
         if(this.hasPendingSale(id)) return UI.toast("Deze speler is al verkocht en wacht op de transferwindow.");
 
         // Tekengeld = 15% van marktwaarde, contract +2 seizoenen, salaris +15%
@@ -1115,6 +1084,7 @@ placeBid(id) {
     },
 
     toggleTransferList(id) {
+        if((Store.state.team.find(x => x.id === id) || {}).loan) return UI.toast("Een huurling kun je niet verkopen.");
         if(this.hasPendingSale(id)) return UI.toast("Deze speler is al verkocht en wacht op de transferwindow.");
         const idx = Store.state.transferList.indexOf(id);
         if(idx > -1) { Store.state.transferList.splice(idx, 1); UI.toast("Van transferlijst."); } 
@@ -1137,6 +1107,7 @@ placeBid(id) {
         if(this.isTransferWindowOpen()) {
             Store.state.club.budget += offer.amount;
             Store.state.team.splice(pIndex, 1);
+            this._moveSoldPlayer(p, offer.club);
             if(Store.state.training && Store.state.training.selected) {
                 Store.state.training.selected = Store.state.training.selected.filter(id => id !== p.id);
             }
@@ -1399,7 +1370,7 @@ playCupMatch() {
     // tegenover de keeper van de tegenstander. 5 per kant, daarna sudden death.
     penaltyShootout(myStrength, opp) {
         const myKeeper = this.getLineupPlayers().find(p => p.pos === 'K');
-        const myGK = myKeeper ? myKeeper.ovr + (myKeeper.form || 0) : myStrength - 10;
+        const myGK = (myKeeper ? myKeeper.ovr + (myKeeper.form || 0) : myStrength - 10) + this.staffQ('gk') * 4;
         const oppKeepers = (opp.squad || []).filter(p => p.pos === 'K').sort((a, b) => b.ovr - a.ovr);
         const oppGK = oppKeepers.length ? oppKeepers[0].ovr : opp.strength;
         const clamp = x => Math.max(0.55, Math.min(0.92, x));
@@ -1463,11 +1434,11 @@ playCupMatch() {
     },
 
     getInjuryChance(medicalLevel) {
-        return Math.max(0.002, 0.012 - medicalLevel * 0.001);
+        return Math.max(0.002, 0.012 - medicalLevel * 0.001) * (1 - 0.4 * this.staffQ('physio'));
     },
 
     getInjuryDurationReduction(medicalLevel) {
-        return Math.floor(medicalLevel / 3);
+        return Math.floor(medicalLevel / 3) + (this.staffQ('physio') >= 0.5 ? 1 : 0);
     },
     setTactic(key) { 
         const current = Store.state.lineup ? [Store.state.lineup.gk, ...(Store.state.lineup.def||[]), ...(Store.state.lineup.mid||[]), ...(Store.state.lineup.att||[])].filter(Boolean) : null;
@@ -1544,6 +1515,7 @@ processMatchday(opts = {}) {
         // Sponsors: hoofd-, mouw-, rug- en stadionsponsor + reclameborden (zie sponsorship.js)
         this.processSponsorWeek(report);
         this.processScoutingWeek(report); // weekloon van je scouts
+        this.processStaffWeek(report);    // weekloon van je staf
         
         // Schuld: rente over het negatieve saldo
         if(Store.state.club.budget < 0) {
@@ -1603,6 +1575,7 @@ processMatchday(opts = {}) {
         //    onderling (alleen tijdens de window), en de markt ververst
         this.simulateTransfers();
         this.simulateAITransfers();
+        this.checkStarUnrest();
         // Haal 3 willekeurige spelers weg (niet de top-3: de markt is gesorteerd
         // op OVR, dus splice(0,3) gooide elke week de beste spelers eruit)
         for(let i = 0; i < 3 && Store.state.market.length > 0; i++) {
@@ -1875,6 +1848,8 @@ processMatchday(opts = {}) {
 
         // Neem de nieuwe club over
         Store.state.team = target.squad.map(p => this.hydrateAIPlayer(p));
+        // Nieuwe club: staf en lopende huurdeals blijven bij de oude club
+        Store.state.staff = {}; Store.state.staffMarket = null; Store.state.loanedOut = []; Store.state.sellOn = [];
         Store.state.club.id = target.id;
         Store.state.club.name = target.name;
         Store.state.club.division = targetDiv;
@@ -1976,12 +1951,14 @@ simulateRound(divNr, report) {
         const ids = new Set(lineup.map(p => p.id));
         const hurt = new Set(pm.first.state.hurt || []);
         const bench = Store.state.team.filter(p => !ids.has(p.id) && this.isAvailable(p));
-        return {
+        const info = {
             my: iAmHome ? hg : ag, their: iAmHome ? ag : hg,
             tactic: Store.state.club.tactic, oppStyle: opp.style || null, oppName: opp.name,
             lineup: lineup.map(p => ({ id: p.id, name: p.name, pos: p.pos, ovr: p.ovr, hurt: hurt.has(p.id) })),
             bench: bench.map(p => ({ id: p.id, name: p.name, pos: p.pos, ovr: p.ovr }))
         };
+        info.advice = this.assistantAdvice(info);
+        return info;
     },
 
     // Na de rust: keuzes toepassen, tweede helft spelen en de speelronde afronden.
@@ -2076,7 +2053,7 @@ simulateTransfers() {
         const chanceMultiplier = windowOpen ? 1 : 0.4;
 
         Store.state.team.forEach(p => {
-            if(this.hasPendingSale(p.id)) return; // al verkocht, wacht op window
+            if(this.hasPendingSale(p.id) || p.loan) return; // al verkocht of huurling
             let chance = (Store.state.transferList.includes(p.id) ? 0.25 : (p.ovr > 75 ? 0.02 : 0)) * chanceMultiplier;
             if(Math.random() < chance) {
                 const existing = Store.state.incomingOffers.find(o => o.playerId === p.id);
@@ -2229,8 +2206,9 @@ generateNews() {
                 const { min, max } = this.getTrainingGrowthRange(lvl);
                 let growth = 0;
                 // Elk groeipunt is een kans die afneemt met de leeftijd
-                const ageFactor = p.age <= 21 ? 0.7 : p.age <= 25 ? 0.5 : p.age <= 29 ? 0.3 : 0.15;
-                const rolls = Math.floor(Math.random() * (max - min + 1)) + min;
+                // Assistent-trainer: meer kans per groeipunt; keeperstrainer: extra kansen voor keepers
+                const ageFactor = Math.min(0.9, (p.age <= 21 ? 0.7 : p.age <= 25 ? 0.5 : p.age <= 29 ? 0.3 : 0.15) * (1 + this.staffQ('assistant') * 0.15));
+                const rolls = Math.floor(Math.random() * (max - min + 1)) + min + (p.pos === 'K' ? Math.round(this.staffQ('gk') * 2) : 0);
                 for(let i = 0; i < rolls; i++) if(Math.random() < ageFactor) growth++;
                 // Nooit boven het (verborgen) potentieel uit
                 const room = Math.max(0, p.potential - p.ovr);
@@ -2282,6 +2260,9 @@ generateNews() {
         if(isPlayerHome) hStr += this.getStadiumMatchBonus(Store.state.club.facilities.stadium);
         // Peptalk in de rust
         if(opts.myBonus) { if(isPlayerHome) hStr += opts.myBonus; else if(isPlayerAway) aStr += opts.myBonus; }
+        // Assistent-trainer: betere wedstrijdvoorbereiding
+        const prep = playerInvolved ? this.staffQ('assistant') * 2 : 0;
+        if(isPlayerHome) hStr += prep; else if(isPlayerAway) aStr += prep;
 
         // --- TACTIEK: steen-papier-schaar tegen een random AI tactiek ---
         let note = "";
@@ -2627,6 +2608,12 @@ endSeason() {
         Store.state.seasonResults = [];
         Store.state.results = [];
 
+        // 3d. Huurlingen terug, verhuurde spelers terug; staf: contracten en nieuwe kandidaten
+        const loanLines = this.processLoansSeasonEnd(this._lastSeasonLen || 34);
+        if(loanLines.length) msg += `<br><br>🔁 <strong>Huurperiodes afgelopen:</strong><br>- ${loanLines.join('<br>- ')}`;
+        const staffGone = this.processStaffSeason();
+        if(staffGone.length) msg += `<br><br>👔 <strong>Staf vertrokken (contract afgelopen):</strong> ${staffGone.join(', ')}`;
+
         // 4a. Spelerontwikkeling voor je eigen selectie: leeftijd, groei/verval, pensioen
         let retiring = [];
         let growthReport = [];
@@ -2742,3 +2729,6 @@ Object.assign(Engine, ScoutingMethods);
 Object.assign(Engine, EuropeMethods);
 // Clubhistorie: prijzenkast, legendes en records (js/clubhistory.js)
 Object.assign(Engine, ClubHistoryMethods);
+// Staf (js/staff.js) en de levende transfermarkt (js/market.js)
+Object.assign(Engine, StaffMethods);
+Object.assign(Engine, MarketMethods);

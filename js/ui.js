@@ -169,7 +169,7 @@ export const UI = {
         // Nu kijken we naar de classes op de knop zelf
         if(btn.classList.contains('btn-list')) Engine.toggleTransferList(btn.dataset.id);
         if(btn.classList.contains('btn-bid')) Engine.placeBid(btn.dataset.id);
-        if(btn.classList.contains('btn-acc')) Engine.acceptOffer(btn.dataset.id);
+        if(btn.classList.contains('btn-acc')) Engine.sellWithChoice(btn.dataset.id);
         if(btn.classList.contains('btn-rej')) Engine.rejectOffer(btn.dataset.id);
         if(btn.classList.contains('btn-sign')) Engine.promoteYouth(btn.dataset.id);
         if(btn.classList.contains('btn-extend')) Engine.extendContract(btn.dataset.id);
@@ -406,6 +406,7 @@ export const UI = {
                         <span class="muted">⇄</span>
                         <select id="ht-in" aria-label="Speler erin" ${inOpts ? '' : 'disabled'}><option value="">${inOpts ? 'Kies invaller' : 'Geen bankspelers'}</option>${inOpts}</select>
                     </div></div>
+                ${info.advice ? `<div class="ht-advice">${info.advice}</div>` : ''}
                 <button class="primary ht-go" id="ht-go">▶ Start tweede helft</button>`;
             panel.style.display = 'block';
             panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -756,6 +757,7 @@ export const UI = {
             case 'jobmarket': cont.appendChild(Views.JobMarket()); break;
             case 'beker': cont.appendChild(Views.Cup()); break;
             case 'europa': cont.appendChild(Views.Europe()); break;
+            case 'staff': cont.appendChild(Views.Staff()); break;
             case 'clubhistory': cont.appendChild(Views.ClubHistory()); break;
             default: cont.innerHTML = "<p>Pagina niet gevonden</p>";
         }
@@ -795,6 +797,7 @@ export const UI = {
             {id:'topscorers',i:'⚽',l:'Topscorers'},
             {id:'fixtures',i:'📅',l:'Programma'}, 
             {id:'club',i:'🏗️',l:'Faciliteiten'}, 
+            {id:'staff',i:'👔',l:'Staf'},
             {id:'sponsors',i:'🤝',l:'Sponsors'}, 
             {id:'finance',i:'📊',l:'Financiën'},
             {id:'history',i:'🏅',l:'Carrière'},
