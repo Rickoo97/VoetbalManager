@@ -5,7 +5,9 @@ import { UI } from './ui.js';
 import { CareerMethods } from './career.js';
 import { SponsorMethods } from './sponsorship.js';
 import { Cards } from './cards.js';
-import { ScoutingMethods } from './scouting.js'; 
+import { ScoutingMethods } from './scouting.js';
+import { EuropeMethods } from './europe.js';
+import { ClubHistoryMethods } from './clubhistory.js'; 
 
 export const Engine = {
     generateSquad(n) { 
@@ -233,6 +235,23 @@ createPlayer(posOverride, ageOverride) {
         return delta;
     },
 
+    // Eigen selectie aan het seizoenseinde: groei/verval + speeltijd + verschuivend potentieel
+    developOwnPlayer(p, seasonLen) {
+        if(!Array.isArray(p.ovrHistory) || !p.ovrHistory.length) p.ovrHistory = [{ s: Store.state.game.season - 1, o: p.ovr }];
+        const base = this.growthDelta(p);
+        const x = this.seasonDevelopmentExtras(p, base, seasonLen);
+        let delta = x.delta;
+        if(delta > 0) delta = Math.min(delta, Math.max(0, p.potential - p.ovr));
+        if(delta !== 0) {
+            const clamp = (n) => Math.max(10, Math.min(99, n));
+            p.att = clamp(p.att + delta); p.def = clamp(p.def + delta); p.spd = clamp(p.spd + delta);
+            this.recalcPlayer(p);
+        }
+        p.seasonApps = 0;
+        this.recordOvrHistory(p);
+        return { delta, note: x.note, apps: x.apps };
+    },
+
     // Seizoensontwikkeling voor LICHTE AI-selecties (alleen ovr, geen
     // att/def/spd) — gebruikt in developAISquads(). Past ovr direct aan.
     developLightPlayer(p) {
@@ -363,6 +382,7 @@ createPlayer(posOverride, ageOverride) {
     // Na elke eigen wedstrijd (competitie of beker): moraal en spelersvorm bijwerken
     updateFormAndMorale(myGoals, theirGoals, oppStrength, events, opts = {}) {
         this.recordCareerMatch(myGoals, theirGoals, opts);
+        this.recordClubMatch(myGoals, theirGoals, events, opts);
         const club = Store.state.club;
         if(club.morale === undefined) club.morale = 60;
         const myStr = this.calculatePlayerTeamStrength();
@@ -1316,7 +1336,7 @@ playCupMatch() {
             msg = `VERLIES. (${res[0]}-${res[1]})`; 
         }
         // Vorm & moraal (strafschoppen tellen als gelijkspel)
-        this.updateFormAndMorale(res[0], res[1], opp.strength, matchData.events, { cup: true });
+        this.updateFormAndMorale(res[0], res[1], opp.strength, matchData.events, { cup: true, comp: 'KNVB Beker', oppName: opp.name });
         let roundName = "";
         if(day === 5) roundName = "1/8 Finale";
         if(day === 10) roundName = "Kwartfinale";
@@ -1510,6 +1530,8 @@ processMatchday(opts = {}) {
             const days = [5, 10, 15, 20];
             if(days.includes(Store.state.game.day)) this.playCupMatch();
         }
+        // 4b. Europa Cup (groepsfase en knock-out op vaste dagen)
+        this.processEuropeDay();
 
         // 5. Financiën (Salaris & Onderhoud)
         const wages = Store.state.team.reduce((sum, p) => sum + p.wage, 0);
@@ -2041,7 +2063,7 @@ simulateRound(divNr, report) {
                 const [gh, ga] = matchData.score;
                 const derby = this.isDerby((iAmHome ? a : h).id);
                 if(derby) entry.derby = true;
-                this.updateFormAndMorale(iAmHome ? gh : ga, iAmHome ? ga : gh, (iAmHome ? a : h).strength, matchData.events, { derby });
+                this.updateFormAndMorale(iAmHome ? gh : ga, iAmHome ? ga : gh, (iAmHome ? a : h).strength, matchData.events, { derby, comp: 'Competitie', oppName: (iAmHome ? a : h).name });
                 return entry;
             }
     },
@@ -2410,6 +2432,7 @@ generateNews() {
     },
 
 endSeason() {
+        this._lastSeasonLen = this.getSeasonLength();
         let msg = `Seizoen ${Store.state.game.season} voorbij!<br>`;
 
         // 0. Speel resterende rondes van divisies met een langer schema uit
@@ -2470,8 +2493,15 @@ endSeason() {
                     rank: myPos + 1,
                     points: table[myPos].pts,
                     result: resTxt,
-                    cup: cupResult
+                    cup: cupResult,
+                    europe: this.europeSeasonResult()
                 });
+
+                // Europa Cup volgend seizoen: top 4 van de Eredivisie of bekerwinnaar
+                if(d === 1 && myPos < 4) this.qualifyForEurope(`${myPos + 1}e in de Eredivisie`);
+                else if(cupWin) this.qualifyForEurope('winnaar KNVB Beker');
+                // Prijzenkast en clubrecords
+                this.recordSeasonForClub({ division: d, rank: myPos + 1, result: resTxt, cupWin: !!cupWin, europe: Store.state.history[Store.state.history.length - 1].europe, points: table[myPos].pts });
 
                 // 2b. Bestuursdoelen evalueren en carrièrestatistieken bijwerken
                 const evalRes = this.evaluateObjectives(myPos + 1);
@@ -2600,6 +2630,7 @@ endSeason() {
         // 4a. Spelerontwikkeling voor je eigen selectie: leeftijd, groei/verval, pensioen
         let retiring = [];
         let growthReport = [];
+        const bloomers = [], stallers = [];
         Store.state.team.forEach(p => {
             p.age++;
             p.injuredWeeks = 0;
@@ -2609,8 +2640,10 @@ endSeason() {
                 retiring.push(p);
                 return;
             }
-            const delta = this.developPlayer(p);
-            if(delta > 0) growthReport.push({ name: p.name, delta });
+            const dev = this.developOwnPlayer(p, this._lastSeasonLen || 34);
+            if(dev.delta > 0) growthReport.push({ name: p.name, delta: dev.delta });
+            if(dev.note === 'bloom') bloomers.push(p.name);
+            if(dev.note === 'stall') stallers.push(p.name);
         });
 
         if(retiring.length > 0) {
@@ -2627,6 +2660,8 @@ endSeason() {
             const top = growthReport.slice(0, 3);
             msg += `<br><br>📈 <strong>Grootste ontwikkeling:</strong><br>- ${top.map(g => `${g.name} (+${g.delta})`).join("<br>- ")}`;
         }
+        if(bloomers.length) msg += `<br><br>🌟 <strong>Laatbloeier${bloomers.length > 1 ? 's' : ''}:</strong> ${bloomers.join(', ')} ${bloomers.length > 1 ? 'hebben' : 'heeft'} meer in zich dan gedacht.`;
+        if(stallers.length) msg += `<br>🐢 <strong>Stagnatie:</strong> ${stallers.join(', ')} lijk${stallers.length > 1 ? 'en' : 't'} minder ver te komen dan verwacht.`;
 
         // 4a2. JEUGDOPLEIDING: talenten worden ouder en ontwikkelen zich.
         //      Een beter trainingscomplex geeft extra groei. Op 19 jaar zitten ze
@@ -2686,6 +2721,7 @@ endSeason() {
         // 6. Update UI en Save
         Store.state.ui.viewDivision = Store.state.club.division;
         this.initCupSeason();
+        this.startEuropeSeason();
         this.determineObjective();
 
         this.snapshotSeasonStart();
@@ -2702,3 +2738,7 @@ Object.assign(Engine, CareerMethods);
 Object.assign(Engine, SponsorMethods);
 // Scoutingnetwerk (js/scouting.js)
 Object.assign(Engine, ScoutingMethods);
+// Europa Cup (js/europe.js)
+Object.assign(Engine, EuropeMethods);
+// Clubhistorie: prijzenkast, legendes en records (js/clubhistory.js)
+Object.assign(Engine, ClubHistoryMethods);

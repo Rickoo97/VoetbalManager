@@ -4,6 +4,7 @@ import { Engine } from './engine.js';
 import { UTILS } from './utils.js';
 import { CONFIG } from './config.js';
 import { MatchView, SPEEDS } from './matchview.js';
+import { Tutorial } from './tutorial.js';
 
 export const UI = {
     elements: {},
@@ -31,6 +32,7 @@ export const UI = {
 
     handleClicks(e) {
         const t = e.target;
+        if(Tutorial.handleClick(t)) return;
 
         // --- GLOBAL BUTTONS (ID Check met closest voor veiligheid) ---
         const playBtn = t.closest('#btn-continue, [data-play-match]');
@@ -62,6 +64,8 @@ export const UI = {
         }
         const sqv = t.closest('[data-squad-view]');
         if(sqv) { Store.state.ui.squadView = sqv.dataset.squadView; Store.save(); this.render(); return; }
+        const profileEl = t.closest('[data-player-profile]');
+        if(profileEl && !t.closest('button')) { Engine.showPlayerProfile(profileEl.dataset.playerProfile); return; }
         const reviewBtn = t.closest('[data-review-season]');
         if(reviewBtn) {
             const h = (Store.state.history || []).find(x => String(x.season) === reviewBtn.dataset.reviewSeason && x.review);
@@ -751,8 +755,11 @@ export const UI = {
             case 'settings': cont.appendChild(Views.Settings()); break;
             case 'jobmarket': cont.appendChild(Views.JobMarket()); break;
             case 'beker': cont.appendChild(Views.Cup()); break;
+            case 'europa': cont.appendChild(Views.Europe()); break;
+            case 'clubhistory': cont.appendChild(Views.ClubHistory()); break;
             default: cont.innerHTML = "<p>Pagina niet gevonden</p>";
         }
+        Tutorial.decorate(cont, tab);
     },
 
     renderNav() {
@@ -791,6 +798,7 @@ export const UI = {
             {id:'sponsors',i:'🤝',l:'Sponsors'}, 
             {id:'finance',i:'📊',l:'Financiën'},
             {id:'history',i:'🏅',l:'Carrière'},
+            {id:'clubhistory',i:'🏛️',l:'Clubhistorie'},
             {id:'news', i:'📰', l:'Nieuws'},
             {id:'settings', i:'⚙️', l:'Instellingen'}
         ];
@@ -799,6 +807,7 @@ export const UI = {
         if(Store.state.club.division <= 3) {
             L.push({id:'beker', i:'🏆', l:'KNVB Beker'});
         }
+        if(Engine.isInEurope()) L.push({id:'europa', i:'🇪🇺', l:'Europa Cup'});
 
         // Op mobiel tonen we alleen deze 4 tabs + een "Meer" knop
         const primaryIds = ['dashboard', 'squad', 'transfers', 'league'];
