@@ -177,7 +177,7 @@ export const Views = {
             <div class="tile"><div class="tile-label">Vorm</div>${formHtml}</div>
             <div class="tile"><div class="tile-label">Moraal</div><div class="tile-value" style="font-size:20px; margin-top:8px">${Engine.getMoraleLabel(c.morale ?? 60)}</div><div class="tile-sub">${mb >= 0 ? '+' : ''}${mb} teamsterkte</div></div>
             <div class="tile"><div class="tile-label">Bestuur</div><div class="tile-value" style="color:${confCol}">${board.confidence}%</div>
-                <div class="mini-bar"><div style="width:${board.confidence}%; background:${confCol}"></div></div><div class="tile-sub" style="margin-top:6px">${esc(board.objective)}</div></div>
+                <div class="mini-bar"><div style="width:${board.confidence}%; background:${confCol}"></div></div><div class="tile-sub" style="margin-top:6px">${esc(board.objective)}</div>${typeof board.lastSport === 'number' ? `<div class="tile-sub" style="margin-top:4px">Sport ${board.lastSport > 0 ? '▲' : '▼'} · Geld ${board.lastMoney < 0 ? '▼' : '✓'}</div>` : ''}</div>
             <div class="tile" data-nav-tab="sponsors" style="display:flex; gap:10px; align-items:center">
                 <div style="flex-shrink:0">${Engine.renderKit('front', { size: 54 })}</div>
                 <div style="min-width:0"><div class="tile-label">Sponsors</div><div class="tile-value" style="font-size:22px">${UTILS.fmtMoney(Engine.totalSponsorIncomePerWeek())}</div><div class="tile-sub">per week · ${c.boards.length}/${Engine.getBoardSlots()} borden</div></div>

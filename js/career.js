@@ -199,9 +199,13 @@ export const CareerMethods = {
         if(metRank) { c.stats.objectivesMet++; this.adjustReputation(3); txt += `✅ Bestuursdoel gehaald (${board.objective}).<br>`; }
         else { this.adjustReputation(-2); txt += `❌ Bestuursdoel gemist (${board.objective}).<br>`; }
         if(metFinance) txt += `✅ Financieel doel gehaald: geen schuld.<br>`;
-        else { this.adjustReputation(-3); txt += `❌ Je sluit het seizoen af met een schuld. Het bestuur begint met minder vertrouwen.<br>`; }
+        else { this.adjustReputation(-3); txt += `❌ Je sluit het seizoen af met een schuld${metRank ? ' — door je sportieve succes rekent het bestuur het je minder zwaar aan' : '. Het bestuur begint met minder vertrouwen'}.<br>`; }
         // Startvertrouwen volgend seizoen (determineObjective zet het daarna)
-        this._nextConfidence = 60 + (metRank ? 15 : 0) + (metFinance ? 10 : -10);
+        // Ruim boven de eis (bv. kampioen) weegt zwaarder dan een kleine schuld
+        const beat = (board.objectiveRank || 99) - finalRank;
+        const sportBonus = metRank ? (finalRank === 1 || beat >= 5 ? 25 : 15) : 0;
+        this._nextConfidence = 60 + sportBonus + (metFinance ? 10 : (metRank ? -5 : -10));
+        this._nextConfidence = Math.min(95, this._nextConfidence);
         return { metRank, metFinance, txt };
     },
 
