@@ -251,8 +251,8 @@ export const Views = {
             const face = UTILS.getPlayerFace(p, 36, { club: Store.state.club.name });
             
             // Groeiruimte tot het potentieel (training stopt bij het plafond)
-            const room = (p.potential !== undefined ? p.potential : p.ovr) - p.ovr;
-            let pot = room >= 10 ? "⭐⭐⭐" : room >= 4 ? "⭐⭐" : room > 0 ? "⭐" : `<span class="muted">Plafond</span>`;
+            const growth = Engine.growthLevel(p);
+            let pot = growth > 0 ? "⭐".repeat(growth) : `<span class="pot-max">Plafond</span>`;
             if(tired) pot += ` <span class="muted" style="font-size:11px">(moe)</span>`;
 
             listHtml += `<tr style="${rowStyle}; cursor:pointer" onclick="Engine.toggleTrainingSelect('${p.id}')">
@@ -539,7 +539,7 @@ export const Views = {
             }
 
             const face = UTILS.getPlayerFace(p, 38, { club: Store.state.club.name });
-            const potentialTag = (p.potential && p.potential >= p.ovr + 10) ? ` <span title="Groot potentieel (${p.potential})" style="font-size:11px">🌟</span>` : "";
+            const potentialTag = Engine.growthLevel(p) === 3 ? ` <span title="Groot potentieel (${p.potential})" style="font-size:11px">🌟</span>` : Engine.growthLevel(p) === 0 ? ` <span class="pot-max" title="Kan niet verder groeien">Plafond</span>` : "";
 
             h+=`<tr>
                 <td><span class="pill ${p.pos === 'K' ? 'pill-gk' : ''}">${p.pos}</span></td>
@@ -559,7 +559,7 @@ export const Views = {
                 <td>${btnAction}</td>
             </tr>`;
         });
-        d.innerHTML=h+`</tbody></table><p class="muted" style="font-size:12px; margin-top:10px">* Tik op een speler voor zijn profiel, potentieel en groeigrafiek. Spelers met nog 1 seizoen contract kun je verlengen. Contracten lopen af aan het einde van het seizoen. 🌟 = groot groeipotentieel.</p></div>`;
+        d.innerHTML=h+`</tbody></table><p class="muted" style="font-size:12px; margin-top:10px">* Tik op een speler voor zijn profiel, potentieel en groeigrafiek. Spelers met nog 1 seizoen contract kun je verlengen. Contracten lopen af aan het einde van het seizoen. 🌟 = groot groeipotentieel, <strong>Plafond</strong> = training maakt hem niet meer beter.</p></div>`;
         return d;
     },
 
@@ -576,18 +576,28 @@ export const Views = {
             if(!ps.length) return;
             html += `<h3 style="margin:14px 0 8px">${label} <span class="badge">${ps.length}</span></h3><div class="pc-grid">`;
             ps.forEach(p => {
-                const pendingSale = (Store.state.pendingSales || []).find(s => s.playerId === p.id);
+                const sale = Engine.saleState(p);
                 let badge = inLineup.has(p.id) ? '<span class="pc-pill pc-pill-basis">Basis</span>' : '';
                 if(p.injuredWeeks > 0) badge = `<span class="pc-pill pc-pill-bad">🚑 ${p.injuredWeeks}</span>`;
                 else if(p.suspended > 0) badge = '<span class="pc-pill pc-pill-bad">🟥</span>';
-                if(pendingSale) badge = '<span class="pc-pill pc-pill-warn">Verkocht</span>';
+                if(sale.sale) badge = '<span class="pc-pill pc-pill-warn">Verkocht</span>';
+                else if(sale.listed && !p.loan) badge += '<span class="pc-pill pc-pill-warn">Te koop</span>';
                 const years = p.contractYears ?? 1;
                 const footer = `<span>${UTILS.fmtMoney(p.wage)}/wk</span><span style="${years <= 1 ? 'color:#ef4444;font-weight:700' : ''}">${years} szn</span>`;
-                html += `<div data-player-profile="${p.id}" style="cursor:pointer">${Cards.render(p, { badge, footer })}</div>`;
+                // Knoppen onder de kaart, zelfde acties als in de lijst
+                let actions;
+                if(sale.sale) actions = `<span class="pc-note">Naar ${UTILS.escapeHtml(sale.sale.club)}</span>`;
+                else if(p.loan) actions = `<span class="pc-note">Huurspeler</span>`;
+                else {
+                    actions = sale.offer ? `<button class="primary btn-acc" data-id="${sale.offer.id}">Bekijk bod</button>`
+                        : `<button class="${sale.listed ? 'secondary' : 'pc-sell'} btn-list" data-id="${p.id}">${sale.listed ? 'Terug' : 'Verkoop'}</button>`;
+                    if(years <= 1) actions += `<button class="primary btn-extend" data-id="${p.id}">Verleng</button>`;
+                }
+                html += `<div class="pc-cell"><div data-player-profile="${p.id}" style="cursor:pointer">${Cards.render(p, { badge, footer, growth: Engine.growthLevel(p) })}</div><div class="pc-actions">${actions}</div></div>`;
             });
             html += `</div>`;
         });
-        return html + `<p class="muted" style="font-size:12px; margin-top:12px">Brons &lt; 60 · Zilver 60-69 · Goud 70-79 · Elite 80+. Tik op een kaart voor het profiel en potentieel. Verkopen en verlengen doe je in de lijstweergave.</p>`;
+        return html + `<p class="muted" style="font-size:12px; margin-top:12px">Brons &lt; 60 · Zilver 60-69 · Goud 70-79 · Elite 80+. Tik op een kaart voor het profiel en potentieel. <strong>Verkoop</strong> zet een speler op de transferlijst, daarna kunnen clubs bieden. <strong>Plafond</strong> = training maakt hem niet meer beter.</p>`;
     },
 
     TransferMarket() {

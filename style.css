@@ -432,7 +432,7 @@ body.light-mode .ic-amber { color: #b45309; } body.light-mode .ic-green { color:
 .pc-pos { font-size: 13px; font-weight: 700; margin-top: 2px; }
 .pc-flag { font-size: 14px; margin-top: 3px; font-family: var(--font-family); }
 .pc-face { flex: 1; display: flex; justify-content: center; padding-top: 2px; }
-.pc-badge { position: absolute; top: 8px; right: 8px; }
+.pc-badge { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; min-height: 60px; pointer-events: none; }
 .pc-name { text-align: center; font-size: 17px; font-weight: 700; margin-top: 6px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-top: 1px solid rgba(0,0,0,0.2); padding-top: 4px; }
 .pcard-elite .pc-name { border-top-color: rgba(255,255,255,0.25); }
 .pc-form { font-size: 10px; vertical-align: middle; }
@@ -444,6 +444,19 @@ body.light-mode .ic-amber { color: #b45309; } body.light-mode .ic-green { color:
 .pc-agebox { font-size: 11px; opacity: 0.75; margin-top: 3px; white-space: nowrap; }
 .pc-footer { display: flex; justify-content: space-between; font-size: 11px; margin-top: 6px; padding-top: 4px; border-top: 1px dashed rgba(0,0,0,0.25); font-family: var(--font-family); }
 .pcard-elite .pc-footer { border-top-color: rgba(255,255,255,0.25); }
+/* Groeiruimte: blokjes, of een opvallende balk bij het plafond */
+.pc-growth { display: flex; align-items: center; justify-content: space-between; height: 20px; margin-top: 6px; padding: 0 2px; font-family: var(--font-family); font-size: 11px; }
+.pc-growth-bars { display: inline-flex; gap: 3px; }
+.pc-growth-bars i { width: 14px; height: 6px; border-radius: 2px; background: currentColor; opacity: 0.22; }
+.pc-growth-bars i.on { opacity: 0.85; }
+.pc-growth-max { justify-content: center; border-radius: 5px; background: #1c1917; color: #fff; font-weight: 700; letter-spacing: 0.4px; }
+.pcard-elite .pc-growth-max { background: #f5f0ff; color: #1e0f3d; }
+.pot-max { display: inline-block; padding: 1px 7px; border-radius: 5px; background: var(--text-main); color: var(--bg-card); font-size: 11px; font-weight: 700; vertical-align: middle; white-space: nowrap; }
+/* Verkopen en verlengen onder de kaart */
+.pc-actions { display: flex; gap: 6px; margin-top: 6px; min-height: 36px; align-items: center; justify-content: center; }
+.pc-actions button { flex: 1; min-width: 0; min-height: 36px; padding: 6px 4px; font-size: 13px; }
+.pc-sell { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
+.pc-note { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-pill { font-family: var(--font-family); font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px; }
 .pc-pill-basis { background: #166534; color: #dcfce7; } .pc-pill-bad { background: #991b1b; color: #fee2e2; } .pc-pill-warn { background: #92400e; color: #fef3c7; }
 .pcard-sm { padding: 6px 6px 6px; } .pcard-sm .pc-ovr { font-size: 22px; } .pcard-sm .pc-name { font-size: 13px; } .pcard-sm .pc-stats b { font-size: 13px; }
@@ -784,7 +797,7 @@ tr.my-club { font-weight: bold; background: var(--accent-soft) !important; outli
   to { opacity: 1; transform: translateY(0); }
 }
 .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
-.modal-footer { margin-top: 20px; text-align: right; display: flex; justify-content: flex-end; gap: 10px; }
+.modal-footer { margin-top: 20px; text-align: right; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
 .player-select-row { display: flex; justify-content: space-between; padding: 8px; border-bottom: 1px dashed var(--border); cursor: pointer; }
 .player-select-row:hover { background: rgba(255,255,255,0.05); }
 .player-select-row.disabled { opacity: 0.5; pointer-events: none; }

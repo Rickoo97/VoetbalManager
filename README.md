@@ -1,4 +1,4 @@
-# ⚽ Online Voetbal Manager — v3.24
+# ⚽ Online Voetbal Manager — v3.25
 
 Een snelle, moderne voetbalmanagement-sim die volledig in de browser draait.
 Geen installatie, geen back-end: je speelt meteen, ook offline en op je telefoon als app.
@@ -28,6 +28,7 @@ Geen installatie, geen back-end: je speelt meteen, ook offline en op je telefoon
 
 ### 🧠 Management
 * **Selectie en opstelling:** stel je elftal samen of laat het automatisch kiezen. Spelers in vorm krijgen voorrang.
+* **Spelerskaarten:** bekijk je selectie als kaarten. Je verkoopt en verlengt direct vanaf de kaart of het profiel, en ziet per speler hoeveel groeiruimte hij nog heeft of dat hij aan zijn plafond zit.
 * **Training:** train spelers tot hun (verborgen) potentieel. Jonge spelers groeien sneller, en na een training is een speler een week moe.
 * **Contracten:** verleng op tijd. Het dashboard waarschuwt voor aflopende contracten.
 * **Bestuur:** een sportief doel (promotie, bovenin, middenmoot of handhaven) en een financieel doel. Haal je ze, dan begin je het volgende seizoen met meer vertrouwen. Bij te weinig vertrouwen word je ontslagen en zoek je een nieuwe club.
