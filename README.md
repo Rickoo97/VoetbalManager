@@ -1,4 +1,4 @@
-# ⚽ Online Voetbal Manager — v3.23
+# ⚽ Online Voetbal Manager — v3.24
 
 Een snelle, moderne voetbalmanagement-sim die volledig in de browser draait.
 Geen installatie, geen back-end: je speelt meteen, ook offline en op je telefoon als app.
@@ -65,6 +65,7 @@ Geen installatie, geen back-end: je speelt meteen, ook offline en op je telefoon
 * Tevreden sponsors verlengen met opslag; ontevreden sponsors vertrekken.
 
 ### 🏗️ Clubontwikkeling
+* **Zie je club groeien:** je stadion, trainingscomplex en medisch gebouw zijn getekend in je clubkleuren, elk met 8 bouwfases: van dorpsveld tot topstadion. Bij een upgrade zie je het nieuwe deel verrijzen.
 * **Faciliteiten:** stadion (meer recette, een duurdere stadionnaam, meer reclameborden), trainingscomplex (meer groei, betere jeugd) en medische staf (minder en kortere blessures).
 * **Jeugdopleiding:** scout talent vanaf trainingsniveau 3, volg ze een paar seizoenen en schuif ze op tijd door. Op 20 jaar vertrekken ze.
 

@@ -649,6 +649,7 @@ export const UI = {
         this.applyTheme(); 
         Store.save(); 
         this.updateThemeBtn(); 
+        if(Store.state.ui.currentTab === 'club') this.render(); // de gebouwen hebben een dag- en avondversie
     },
 
     applyTheme() { 
