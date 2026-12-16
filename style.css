@@ -519,9 +519,30 @@ tr.my-club { font-weight: bold; background: var(--accent-soft) !important; outli
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 18px;
+  overflow: hidden;
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
 }
+
+.facility-body { padding: 14px 18px 18px; }
+.facility-body .impact-row { flex-wrap: wrap; row-gap: 0; }        /* lange bedragen naar een tweede regel */
+.facility-body .impact-row > div { margin-left: auto; }
+
+/* Getekende gebouwen (js/buildings.js) */
+.facility-scene { position: relative; aspect-ratio: 400 / 260; overflow: hidden; background: #2f4a3a; scroll-margin-top: 12px; }
+.b-scene { display: block; width: 100%; height: 100%; }
+.facility-stage { position: absolute; left: 12px; bottom: 10px; padding: 4px 10px; border-radius: 6px; background: rgba(15, 23, 42, 0.82); color: #fff; font-family: var(--font-display); font-size: 15px; font-weight: 600; letter-spacing: 0.3px; }
+
+/* Bouwanimatie na een upgrade: oud deel vervaagt, nieuw deel komt uit de grond met wat stof */
+.b-new { transform-box: fill-box; transform-origin: 50% 100%; animation: b-rise 0.75s cubic-bezier(0.2, 1.25, 0.4, 1) both; animation-delay: calc(0.5s + var(--i) * 0.11s); }
+.b-fade { animation: b-fade-in 0.7s ease both 0.2s; }
+.b-old { animation: b-fade-in 0.45s ease reverse both 0.25s; }
+.b-dust { fill: #e6dcc6; opacity: 0; transform-box: fill-box; transform-origin: 50% 50%; animation: b-puff 1s ease-out both; animation-delay: calc(0.5s + var(--i) * 0.11s + var(--k) * 0.06s); }
+.b-blink { animation: b-blink 1.2s step-end infinite; }
+@keyframes b-rise { 0% { opacity: 0; transform: translateY(10px) scaleY(0.1); } 45% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+@keyframes b-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes b-puff { 0% { opacity: 0; transform: scale(0.3); } 25% { opacity: 0.75; } 100% { opacity: 0; transform: translateY(-9px) scale(1.7); } }
+@keyframes b-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .b-new, .b-fade, .b-blink { animation: none; } .b-old, .b-dust { display: none; } }
 
 .level-dots {
   display: flex;

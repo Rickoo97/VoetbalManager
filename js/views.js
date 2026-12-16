@@ -5,6 +5,7 @@ import { Engine } from './engine.js';
 import { ACHIEVEMENTS } from './career.js';
 import { Cards } from './cards.js';
 import { STAFF_ROLES } from './staff.js';
+import { Buildings } from './buildings.js';
 
 // Gekozen modus op het startscherm (standaard: makkelijk)
 const UI_startMode = () => (window.UI && window.UI.startMode) || 'easy'; 
@@ -846,6 +847,15 @@ export const Views = {
         const div = Store.state.club.division;
         const divFactor = 6 - div;
 
+        // Tekeningen in clubkleuren; overdag in het lichte thema, 's avonds in het donkere
+        const colors = Engine.getClubColors(Store.state.club.name);
+        // Zelfde regel als de rest van de app: bij een (bijna) zwarte of witte hoofdkleur gaat de tweede kleur voor
+        const accent = document.documentElement.style.getPropertyValue('--club-main').trim() || colors.main;
+        const sceneCtx = { main: accent, sec: accent === colors.main ? colors.sec : colors.main, name: Engine.getStadiumName(), night: Store.state.ui.theme !== 'light' };
+        // Net geüpgraded? Dan speelt één keer de bouwanimatie (gezet door Engine.upgradeFacility)
+        const built = window.UI ? window.UI.builtFacility : null;
+        if(built) window.UI.builtFacility = null;
+
         // 8 bolletjes die het huidige niveau tonen
         const levelDots = (level) => {
             let dots = '';
@@ -871,7 +881,12 @@ export const Views = {
             const maint = Engine.getMaintenanceCost(type, level);
 
             return `
-            <div class="facility-card">
+            <div class="facility-card" data-facility="${type}">
+                <div class="facility-scene">
+                    ${Buildings.svg(type, level, sceneCtx, built && built.type === type ? built.from : null)}
+                    <span class="facility-stage">${UTILS.escapeHtml(Buildings.stageName(type, level))}</span>
+                </div>
+                <div class="facility-body">
                 <h3 style="margin-bottom:2px">${icon} ${title} <span class="badge">Lvl ${level}</span></h3>
                 <p class="muted" style="font-size:12px; margin:0 0 8px">${tagline}</p>
                 ${levelDots(level)}
@@ -880,6 +895,7 @@ export const Views = {
                     <span class="muted">Onderhoud</span><span style="color:#ef4444">-${UTILS.fmtMoney(maint)}/wk</span>
                 </div>
                 <div style="margin-top:12px">${btnHtml}</div>
+                </div>
             </div>`;
         };
 
@@ -930,6 +946,11 @@ export const Views = {
         ]);
 
         d.innerHTML = `<h2>Faciliteiten</h2><div class="facilities-grid">${stadiumCard}${trainingCard}${medicalCard}</div>`;
+        // De upgradeknop staat onder de tekening: op mobiel even terugscrollen zodat je het ziet bouwen
+        if(built) requestAnimationFrame(() => {
+            const scene = d.querySelector(`[data-facility="${built.type}"] .facility-scene`), view = document.getElementById('view');
+            if(scene && view && scene.getBoundingClientRect().top < view.getBoundingClientRect().top) scene.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
         return d;
     },
 

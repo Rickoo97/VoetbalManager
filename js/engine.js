@@ -1399,6 +1399,7 @@ playCupMatch() {
         Store.state.club.budget-=c; Store.state.club.facilities[type]++; 
         // Bestaande stadionsponsor-aanbiedingen zijn nu verouderd (te laag) — ververs ze
         if(type === 'stadium' && !Store.state.club.stadiumSponsor) this.generateStadiumSponsorOffers();
+        UI.builtFacility = { type, from: lvl }; // Views.Facilities speelt hiermee de bouwanimatie af
         Store.save(); UI.render(); UI.toast("Upgrade!"); 
     },
 
