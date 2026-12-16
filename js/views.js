@@ -1167,9 +1167,14 @@ export const Views = {
         const rival = Engine.getRival();
         const rep = Store.state.manager ? Store.state.manager.reputation : 50;
         const statBox = (label, val) => `<div style="text-align:center; padding:8px; background:var(--bg-body); border-radius:8px"><div class="muted" style="font-size:11px">${label}</div><div style="font-size:18px; font-weight:bold">${val}</div></div>`;
+        // Zelf op zoek naar een andere club (niet als je werkloos bent: dan sta je al bij de vacatures)
+        const hasClub = !(Store.state.manager && Store.state.manager.unemployed);
+        const challengeBtn = hasClub
+            ? `<button class="primary" id="btn-browse-jobs" style="width:100%; margin-bottom:12px">🔍 Zoek een nieuwe uitdaging</button>` : '';
         const profile = `<div class="card">
             <h3 style="margin-top:0">👔 Managersprofiel</h3>
             <div class="muted" style="font-size:12px; margin-bottom:10px">⭐ Reputatie ${rep}/100 (${Engine.reputationLabel(rep)}) • Clubs: ${car.clubs.length ? car.clubs.join(', ') : '-'}${CONFIG.difficulties[Store.state.game.mode] ? ` • Modus: ${CONFIG.difficulties[Store.state.game.mode].icon} ${CONFIG.difficulties[Store.state.game.mode].name}` : ''}</div>
+            ${challengeBtn}
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(90px, 1fr)); gap:8px">
                 ${statBox('Wedstrijden', st.matches)}
                 ${statBox('W / G / V', `${st.wins}/${st.draws}/${st.losses}`)}
@@ -1182,7 +1187,7 @@ export const Views = {
                 ${statBox('Ongeslagen reeks', st.bestUnbeaten)}
                 ${statBox('Doelen gehaald', st.objectivesMet)}
             </div>
-            ${rival ? `<div style="margin-top:10px; font-size:13px">🔥 Huidige rivaal: <strong>${rival.name}</strong></div>` : ''}
+            ${rival && hasClub ? `<div style="margin-top:10px; font-size:13px">🔥 Huidige rivaal: <strong>${rival.name}</strong></div>` : ''}
         </div>`;
 
         const unlockedCount = ACHIEVEMENTS.filter(a => car.achievements[a.id]).length;
@@ -1202,17 +1207,8 @@ export const Views = {
 
     Settings() {
         const d = document.createElement('div');
-        const m = Store.state.manager;
-        const careerCard = (m && !m.unemployed) ? `
-        <div class="card">
-            <h3>💼 Managerscarrière</h3>
-            <p class="muted" style="font-size:13px">Reputatie: <strong>${m.reputation}/100</strong> (${Engine.reputationLabel(m.reputation)}). Sta je open voor een nieuwe uitdaging? Je huidige club blijft van jou totdat je daadwerkelijk tekent bij een andere club.</p>
-            <button class="secondary" id="btn-browse-jobs">🔍 Zoek een nieuwe uitdaging</button>
-        </div>` : "";
-
         d.innerHTML = `
         <h2>⚙️ Instellingen</h2>
-        ${careerCard}
         <div class="card">
             <h3>🧭 Tutorial & tips</h3>
             <p class="muted" style="font-size:13px">Korte uitleg bovenaan elk scherm en de checklist "Eerste stappen" op het overzicht.</p>

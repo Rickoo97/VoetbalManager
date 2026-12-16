@@ -707,9 +707,9 @@ export const UI = {
     },
 
     render() {
-        // Werkloos? Dan forceren we de vacaturemarkt, ongeacht welke tab openstond.
+        // Werkloos? Dan zijn alleen de vacatures, je carrière en de instellingen (save-slots, back-up) open.
         const unemployed = !!(Store.state.manager && Store.state.manager.unemployed);
-        if(unemployed) Store.state.ui.currentTab = 'jobmarket';
+        if(unemployed && !['jobmarket', 'history', 'settings'].includes(Store.state.ui.currentTab)) Store.state.ui.currentTab = 'jobmarket';
 
         this.renderNav(); 
         this.updateThemeBtn();
