@@ -27,7 +27,14 @@ export const Cards = {
         return '';
     },
 
-    // opts: { size: 'sm'|'md'|'lg', ovrLabel: tekst i.p.v. de rating (bijv. "60-70"), footer: html, badge: html }
+    // Groeiruimte op de kaart: 3 blokjes, of een donkere balk zodra de speler aan zijn plafond zit
+    growthHtml(level) {
+        if(level <= 0) return `<div class="pc-growth pc-growth-max" title="Kan niet verder groeien">Plafond</div>`;
+        const label = ['', 'weinig', 'redelijk', 'veel'][level];
+        return `<div class="pc-growth" title="Groeiruimte: ${label}"><span>Groei</span><span class="pc-growth-bars" role="img" aria-label="Groeiruimte: ${label}">${[1, 2, 3].map(i => `<i class="${i <= level ? 'on' : ''}"></i>`).join('')}</span></div>`;
+    },
+
+    // opts: { size: 'sm'|'md'|'lg', ovrLabel: tekst i.p.v. de rating (bijv. "60-70"), growth: 0-3 (Engine.growthLevel), footer: html, badge: html }
     render(p, opts = {}) {
         const t = this.tier(p.ovr);
         const size = opts.size || 'md';
@@ -51,6 +58,7 @@ export const Cards = {
                 <div><span>VER</span><b>${opts.ovrLabel ? '?' : (p.def ?? '-')}</b></div>
                 <div><span>SNL</span><b>${opts.ovrLabel ? '?' : (p.spd ?? '-')}</b></div>
             </div>
+            ${opts.growth !== undefined ? this.growthHtml(opts.growth) : ''}
             ${opts.footer ? `<div class="pc-footer">${opts.footer}</div>` : ''}
         </div>`;
     },

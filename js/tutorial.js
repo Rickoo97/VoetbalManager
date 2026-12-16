@@ -6,7 +6,7 @@ import { Engine } from './engine.js';
 
 export const TIPS = {
     dashboard: 'Dit is je cockpit: je volgende wedstrijd, meldingen en de stand van je club. Met <strong>▶ Speel wedstrijd</strong> speel je een speelronde.',
-    squad: 'Je selectie. Tik op een speler voor zijn <strong>profiel, potentieel (★) en groeigrafiek</strong>. Contracten verleng je in de lijstweergave.',
+    squad: 'Je selectie. Tik op een speler voor zijn <strong>profiel, potentieel (★) en groeigrafiek</strong>. Verkopen en verlengen kan in de lijst, op de kaarten en in het profiel.',
     training: 'Kies elke week spelers om te trainen. <strong>Jonge spelers</strong> groeien het snelst, tot hun potentieel. Na een training zijn ze een week moe.',
     transfers: 'Koop en verkoop spelers. Niet-gescoute spelers zie je als een <strong>schatting</strong> (bijv. 60-70): huur scouts in voor zekerheid.',
     youth: 'Je jeugdopleiding levert elk seizoen talenten. Schuif ze door voor ze 20 worden, anders vertrekken ze.',

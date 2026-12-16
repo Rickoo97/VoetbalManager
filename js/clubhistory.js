@@ -70,6 +70,14 @@ export const ClubHistoryMethods = {
     // ------------------------------------------------------------------
     // POTENTIEEL: schatting die nauwkeuriger wordt met een beter trainingscomplex
     // ------------------------------------------------------------------
+    // Groeiruimte in stappen: 3 = veel, 2 = redelijk, 1 = weinig, 0 = plafond (training doet niets meer).
+    // Vanaf 28 is groei op papier er vaak nog wel, maar in de praktijk nauwelijks: dan hooguit 'weinig'.
+    growthLevel(p) {
+        let room = (p.potential ?? p.ovr) - p.ovr;
+        if(p.age >= 28) room = Math.min(room, 1);
+        return room >= 10 ? 3 : room >= 4 ? 2 : room > 0 ? 1 : 0;
+    },
+
     potentialEstimate(p) {
         if(p.potential === undefined) this.assignPotential(p);
         const lvl = Store.state.club.facilities?.training || 1;
@@ -80,6 +88,8 @@ export const ClubHistoryMethods = {
         const mid = pot + shift;
         let lo = Math.max(p.ovr, mid - Math.ceil(width / 2)), hi = Math.max(lo, Math.min(99, mid + Math.ceil(width / 2)));
         const stars = v => v >= 84 ? 5 : v >= 77 ? 4 : v >= 70 ? 3 : v >= 62 ? 2 : 1;
+        // Plafond bereikt: dat weet je zeker (de training meldt het ook), dus geen schatting meer
+        if(this.growthLevel(p) === 0) return { lo: p.ovr, hi: p.ovr, stars: stars(p.ovr), exact: true };
         return { lo, hi, stars: stars((lo + hi) / 2), exact: width === 0 };
     },
 
@@ -144,17 +154,18 @@ export const ClubHistoryMethods = {
             </svg>`;
         }
         let advice;
-        const room = est.hi - p.ovr;
+        const room = est.hi - p.ovr, growth = this.growthLevel(p);
         if(p.age >= 31) advice = `📉 Op zijn ${p.age}e gaat hij elk seizoen wat achteruit. Denk aan een opvolger.`;
-        else if(room <= 0) advice = `🧱 Zit (bijna) aan zijn plafond. Groei komt nu vooral uit vorm en tactiek.`;
+        else if(growth === 0) advice = `🧱 Zit aan zijn plafond: training maakt hem niet meer beter.`;
+        else if(room <= 0) advice = `🧱 Zit bijna aan zijn plafond. Op zijn leeftijd groeit hij nauwelijks nog.`;
         else if(p.age <= 23) advice = share >= 50 ? `🚀 Krijgt genoeg speeltijd (${share}%): jonge spelers groeien dan sneller.` : `⏱️ Speelt ${share}% van de wedstrijden. Met meer dan de helft groeit hij sneller; onder 15% remt zijn groei af.`;
         else advice = `📈 Nog ruimte tot ${est.exact ? est.hi : `±${est.hi}`}. Training helpt, maar op zijn leeftijd gaat het langzamer.`;
         const potTxt = est.exact ? `${est.hi}` : `${est.lo}-${est.hi}`;
         const row = (l, v) => `<div class="prof-row"><span>${l}</span><strong>${v}</strong></div>`;
         const html = `<div class="prof">
-            <div class="prof-card">${Cards.render(p, { size: 'md' })}</div>
+            <div class="prof-card">${Cards.render(p, { size: 'md', growth })}</div>
             <div class="prof-info">
-                <div class="prof-pot"><div class="muted" style="font-size:11px; text-transform:uppercase; letter-spacing:.5px">Potentieel</div>${this.starHtml(est.stars)}<div style="font-size:13px">${potTxt}${est.exact ? '' : ' <span class="muted">(schatting)</span>'}</div></div>
+                <div class="prof-pot"><div class="muted" style="font-size:11px; text-transform:uppercase; letter-spacing:.5px">Potentieel</div>${this.starHtml(est.stars)}<div style="font-size:13px">${potTxt}${est.exact ? '' : ' <span class="muted">(schatting)</span>'}${growth === 0 ? ' <span class="pot-max">Plafond bereikt</span>' : ''}</div></div>
                 ${row('Leeftijd', p.age + ' jr')}${row('Positie', p.pos)}${row('Contract', (p.contractYears ?? '-') + ' jr')}${row('Salaris', UTILS.fmtMoney(p.wage || 0) + '/wk')}${row('Waarde', UTILS.fmtMoney(p.value || 0))}
                 ${row('Voor de club', `${ch.apps} duels · ${ch.goals} goals`)}${row('Dit seizoen', `${p.seasonApps || 0} van ${seasonLen} duels`)}
             </div>
@@ -162,6 +173,16 @@ export const ClubHistoryMethods = {
         <div class="prof-chart-wrap">${chart}</div>
         <div class="prof-advice">${advice}</div>
         ${est.exact ? '' : `<div class="muted" style="font-size:11px; margin-top:6px">Een beter trainingscomplex maakt de schatting nauwkeuriger (vanaf niveau 4 exact).</div>`}`;
-        UI.alert(`${p.flag || ''} ${esc(p.name)}`, html);
+        // Acties links, OK blijft rechts staan: zo zet je niemand per ongeluk te koop bij het sluiten
+        const sale = Store.state.team.includes(p) ? this.saleState(p) : null;
+        const buttons = [];
+        if(sale && sale.canSell) {
+            if(sale.offer) buttons.push({ label: 'Bekijk bod', class: 'secondary', onClick: () => this.sellWithChoice(sale.offer.id) });
+            else buttons.push({ label: sale.listed ? 'Niet meer te koop' : 'Verkoop', class: sale.listed ? 'secondary' : 'danger', onClick: () => this.toggleTransferList(p.id) });
+            if((p.contractYears ?? 1) <= 1) buttons.push({ label: 'Verleng', class: 'secondary', onClick: () => this.extendContract(p.id) });
+        }
+        buttons.push({ label: 'OK', class: 'primary' });
+        UI.modalQueue.push({ title: `${p.flag || ''} ${esc(p.name)}`, html, buttons });
+        UI._processModalQueue();
     }
 };

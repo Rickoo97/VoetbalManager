@@ -1083,6 +1083,17 @@ placeBid(id) {
         return !!(Store.state.pendingSales || []).find(s => s.playerId === playerId);
     },
 
+    // Verkoopstatus van een eigen speler, voor de kaartweergave en het spelersprofiel
+    saleState(p) {
+        const sale = (Store.state.pendingSales || []).find(s => s.playerId === p.id);
+        return {
+            sale,
+            canSell: !sale && !p.loan,
+            listed: Store.state.transferList.includes(p.id),
+            offer: Store.state.incomingOffers.find(o => o.playerId === p.id)
+        };
+    },
+
     toggleTransferList(id) {
         if((Store.state.team.find(x => x.id === id) || {}).loan) return UI.toast("Een huurling kun je niet verkopen.");
         if(this.hasPendingSale(id)) return UI.toast("Deze speler is al verkocht en wacht op de transferwindow.");
