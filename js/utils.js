@@ -84,6 +84,7 @@ export const UTILS = {
         if(old && h('grey') % 100 < (veryOld ? 70 : 40)) hairColor = h('g2') % 2 ? '#9ca3af' : '#cbd5e1';
         let style = h('hair') % 9; // 0..8
         if(veryOld && h('bald') % 100 < 30) style = 8; // kaal
+        if(age < 18 && style === 8) style = h('kid') % 8; // jeugd is nog niet kaal...
 
         // Kapsels (achter het hoofd = 'back', erover = 'front')
         let back = '', front = '';
@@ -118,6 +119,8 @@ export const UTILS = {
         if(beardType <= 1) beard = `<path d="M18 31 C18 46 26 50 32 50 C38 50 46 46 46 31 C44 40 40 42 32 42 C24 42 20 40 18 31 Z" fill="${hairColor}"/>`;
         else if(beardType <= 3) beard = `<path d="M19 33 C20 45 26 48 32 48 C38 48 44 45 45 33 C42 41 38 43 32 43 C26 43 22 41 19 33 Z" fill="${hairColor}" opacity="0.28"/>`;
         else if(beardType === 4) beard = `<path d="M26 39 C29 37 35 37 38 39 C35 40 29 40 26 39 Z" fill="${hairColor}"/>`;
+
+        if(age < 18) beard = ''; // ...en heeft nog geen baard
 
         const browTilt = (h('brow') % 3) - 1; // -1 boos, 0 neutraal, 1 vrolijk
         const brows = `<path d="M22 ${27 + browTilt} L28 ${26 - browTilt}" stroke="${hairColor === '#cbd5e1' ? '#9ca3af' : hairColor}" stroke-width="1.8" stroke-linecap="round"/>

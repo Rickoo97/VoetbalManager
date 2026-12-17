@@ -566,6 +566,37 @@ tr.my-club { font-weight: bold; background: var(--accent-soft) !important; outli
   .mk-row { grid-template-columns: 40px minmax(0, 1fr) 70px 190px 210px; } .mk-ovr { grid-column: 3; } .mk-foot { display: contents; } .mk-price { grid-column: 4; grid-row: 1; } .mk-actions { grid-column: 5; grid-row: 1; }
 }
 
+/* Jeugdacademie (js/youthview.js) */
+.ya-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.ya-tab { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; min-height: 84px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main); font: inherit; cursor: pointer; }
+.ya-tab span { font-size: 13px; } .ya-tab strong { font-family: var(--font-display); font-size: 24px; line-height: 1.1; } .ya-tab small { font-size: 12px; color: var(--text-muted); }
+.ya-tab.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.ya-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: var(--text-muted); } .ya-dot.win { background: #22c55e; } .ya-dot.draw { background: #f59e0b; } .ya-dot.loss { background: #ef4444; }
+.ya-match { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); } .ya-match span.muted { font-size: 12px; }
+.ya-scout { display: flex; align-items: center; justify-content: space-between; gap: 14px; } .ya-scout .muted { font-size: 13px; line-height: 1.5; margin-top: 4px; } .ya-scout button { min-height: 44px; flex: none; white-space: nowrap; }
+.ya-scout button:disabled { opacity: 0.4; cursor: default; }
+.ya-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; margin: 18px 0 10px; } .ya-head h3 { margin: 0; }
+.ya-slots { display: flex; align-items: center; gap: 10px; font-size: 13px; } .ya-slots button { min-height: 40px; padding: 6px 12px; }
+.ya-grown { font-size: 13px; margin: 0 0 10px; }
+.ya-row { padding: 14px 0; border-bottom: 1px solid var(--border); display: grid; gap: 10px; } .ya-list .ya-row:last-child { border-bottom: none; }
+.ya-who { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; } .ya-who[data-player-profile] { cursor: pointer; }
+.ya-who button { min-height: 44px; }
+.ya-tags { align-items: center; } .mk-warn { background: rgba(245,158,11,0.2); }
+.ya-grade { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 6px; font-weight: 700; font-size: 13px; background: #64748b; color: #fff; }
+.ya-A { background: #15803d; } .ya-B { background: #1d4ed8; } .ya-C { background: #a16207; } .ya-D { background: #64748b; }
+.ya-prog { display: flex; align-items: center; gap: 10px; font-size: 12px; } .ya-prog > span { min-width: 46px; text-align: right; white-space: nowrap; }
+.ya-bar { flex: 1; height: 6px; border-radius: 3px; background: var(--bg-body); overflow: hidden; } .ya-bar i { display: block; height: 100%; background: #22c55e; } .ya-bar i.full { background: var(--text-muted); }
+.ya-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; } .ya-actions button { min-height: 44px; padding: 8px 12px; white-space: nowrap; }
+.ya-focus { display: flex; flex-direction: column; gap: 2px; flex: 1 1 120px; font-size: 11px; } .ya-focus select { min-height: 44px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-body); color: var(--text-main); font: inherit; font-size: 14px; width: 100%; }
+.ya-extra.on { background: #f59e0b; color: #1f2937; }
+.ya-cols { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); align-items: start; }
+.ya-cols table { min-width: 0; } .ya-cols td, .ya-cols th { padding: 9px 6px; } .ya-cols details { margin-top: 10px; } .ya-cols summary, .ya-help summary { cursor: pointer; min-height: 32px; font-size: 14px; } .ya-help p { font-size: 14px; line-height: 1.6; }
+.ya-results > div { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; } .ya-results .ya-dot { margin: 0; }
+@media (min-width: 900px) {
+  .ya-list .ya-row { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; align-items: center; column-gap: 24px; }
+  .ya-list .ya-who { grid-row: 1 / 3; } .ya-list .ya-tags { grid-column: 2; grid-row: 1; } .ya-list .ya-prog { grid-column: 2; grid-row: 2; } .ya-list .ya-actions { grid-column: 3; grid-row: 1 / 3; width: 380px; }
+}
+
 /* Conditie (js/condition.js): balkje + percentage */
 .cond { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; vertical-align: middle; --cond: #22c55e; }
 .cond-mid { --cond: #f59e0b; } .cond-low { --cond: #ef4444; }

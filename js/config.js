@@ -1,5 +1,5 @@
 export const CONFIG = {
-    version: "3.27.0", 
+    version: "3.28.0", 
     gameTitle: "Online Voetbal Manager",
     startBudget: 150000,
     currency: "€",
@@ -120,6 +120,25 @@ export const CONFIG = {
         unproven: 0.35, provenApps: 15, saleApps: 10,                    // eigen jeugd: pas na 10 duels komen er biedingen
         maxFee: { 1: 12000000, 2: 4000000, 3: 1500000, 4: 600000, 5: 300000 }, // wat AI-clubs per divisie betalen
         signingWeeks: 5                                                  // tekengeld bij verlengen, in weken salaris
+    },
+
+    // Jeugdacademie (js/youth.js). Leeftijden zijn t/m; oppLevel = trainingsniveau van de
+    // tegenstanders per divisie, rivals = extra punten voor de tegenstanders van dat elftal.
+    youth: {
+        unlockLevel: 3,
+        teams: {
+            o15: { name: 'Onder 15', short: 'O15', from: 13, to: 14, cap: 12, prize: 10000, rivals: 0 },
+            o18: { name: 'Onder 18', short: 'O18', from: 15, to: 17, cap: 12, prize: 25000, rivals: 4.5 },
+            o20: { name: 'Onder 20', short: 'O20', from: 18, to: 19, cap: 8, prize: 50000, rivals: 2 }
+        },
+        intake: [4, 6],                                          // nieuwe jongens per zomer
+        trips: 3, tripChoices: 3, tripBase: 25000, tripPerLevel: 10000, tripBonus: 3, // scoutreizen per seizoen
+        startAt13: { base: 27, perLevel: 1 },                    // rating op 13 jaar
+        growth: { base: 2.2, perLevel: 0.32, staff: 0.6 },       // punten per seizoen
+        potential: { base: 55, perLevel: 1.8, staff: 2.5, spread: 7, wonderChance: 0.03, wonderBonus: 10 },
+        extraSlots: 3, extraFactor: 1.4,                         // extra training
+        minAgePro: 16, contractCost: 5000,
+        oppLevel: { 5: 2.6, 4: 3.2, 3: 4.3, 2: 5.8, 1: 7.2 }
     },
 
     // Economie

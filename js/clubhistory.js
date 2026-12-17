@@ -128,6 +128,7 @@ export const ClubHistoryMethods = {
         const p = (Store.state.team || []).find(x => x.id === id) || (Store.state.youthAcademy || []).find(x => x.id === id);
         if(!p) return;
         if(Store.state.tutorial && Store.state.tutorial.flags) Store.state.tutorial.flags.profile = true;
+        if(!(Store.state.team || []).includes(p)) return this.showYouthProfile(p); // talent uit de academie
         const est = this.potentialEstimate(p);
         const ch = this.ensureClubHistory().players[p.id] || { apps: 0, goals: 0 };
         const hist = [...(p.ovrHistory || [])];

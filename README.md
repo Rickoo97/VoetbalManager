@@ -1,4 +1,4 @@
-# ⚽ Online Voetbal Manager — v3.27
+# ⚽ Online Voetbal Manager — v3.28
 
 Een snelle, moderne voetbalmanagement-sim die volledig in de browser draait.
 Geen installatie, geen back-end: je speelt meteen, ook offline en op je telefoon als app.
@@ -15,7 +15,7 @@ Geen installatie, geen back-end: je speelt meteen, ook offline en op je telefoon
 * 💸 **Strengere economie:** salarissen stijgen sterk met de rating. In de rode cijfers betaal je rente, krijg je een transferverbod en verlies je vertrouwen bij het bestuur.
 * 🔥 **Vorm & moraal:** winst geeft vertrouwen, verlies kost het. Spelersvorm telt mee in de opstelling.
 * 🧠 **Tactiek die telt:** elke tegenstander heeft een vaste speelstijl die je vooraf ziet. Kies de juiste counter.
-* 🎓 **Jeugdopleiding vernieuwd:** talenten groeien elk seizoen, scouts geven een cijfer van A tot D (en kunnen zich vergissen).
+* 🎓 **Jeugdacademie:** drie elftallen (onder 15, onder 18, onder 20) met uitslagen, een stand en een topscorer. Elke zomer een nieuwe lichting.
 * 🏆 **Beker vernieuwd:** premie per ronde, tegenstanders op jouw niveau, strafschoppen die afhangen van je keeper.
 * 📋 **Bestuur & gebeurtenissen:** doelen die passen bij je selectie, plus investeerders, schandalen, blessuregolven en spelers die opslag eisen.
 * 😈 **Derby's:** elke club heeft een rivaal (echte derby's waar dat kan), met dubbele sfeer en dubbele recette.
@@ -71,7 +71,7 @@ Geen installatie, geen back-end: je speelt meteen, ook offline en op je telefoon
 ### 🏗️ Clubontwikkeling
 * **Zie je club groeien:** je stadion, trainingscomplex en medisch gebouw zijn getekend in je clubkleuren, elk met 8 bouwfases: van dorpsveld tot topstadion. Bij een upgrade zie je het nieuwe deel verrijzen.
 * **Faciliteiten:** stadion (meer recette, een duurdere stadionnaam, meer reclameborden), trainingscomplex (meer groei, betere jeugd) en medische staf (minder en kortere blessures).
-* **Jeugdopleiding:** scout talent vanaf trainingsniveau 3, volg ze een paar seizoenen en schuif ze op tijd door. Op 20 jaar vertrekken ze.
+* **Jeugdacademie (vanaf trainingsniveau 3):** elke zomer 4 tot 6 jongens van 13 en een paar scoutreizen per seizoen. Kies per talent een training en geef drie van hen extra aandacht: ze groeien tijdens het seizoen. Een contract mag vanaf 16 jaar, op hun 20e vertrekken ze.
 
 ### 🏅 Carrière
 * Managersprofiel met wedstrijden, winstpercentage, titels, promoties, bekers en je derby-record.
@@ -114,6 +114,8 @@ Open daarna `http://localhost:8000`.
 | `js/europe.js` | Europa Cup: plaatsing, groepsfase en knock-out |
 | `js/condition.js` | Conditie: vermoeidheid, herstel en rouleren bij beker en Europa |
 | `js/pricing.js` | Transferprijzen, onderhandelen en welke clubs op je spelers bieden |
+| `js/youth.js` | Jeugdacademie: elftallen, wedstrijden, lichting, scoutreizen, training en groei |
+| `js/youthview.js` | Het tabblad Jeugd |
 | `js/clubhistory.js` | Clubhistorie, records, legendes en het spelersprofiel met potentieel |
 | `js/tutorial.js` | Checklist en tips voor nieuwe managers |
 | `js/matchview.js` | Wedstrijdweergave: veld, tribunes, momentum, statistieken en goal-animatie |
@@ -122,7 +124,7 @@ Open daarna `http://localhost:8000`.
 | `js/icons.js` | Iconenset (Tabler Icons, MIT) die emoji in de interface vervangt |
 | `fonts/` | Inter en Barlow Condensed (SIL Open Font License), lokaal voor offline gebruik |
 
-**Balans aanpassen?** De belangrijkste knoppen staan in `js/config.js`: `economy` (salarissen en rente), `sponsorSlots`, `boards`, `cupPrizes`, `difficulties`, `condition`, `transfers` en `eventChance`.
+**Balans aanpassen?** De belangrijkste knoppen staan in `js/config.js`: `economy` (salarissen en rente), `sponsorSlots`, `boards`, `cupPrizes`, `difficulties`, `condition`, `transfers`, `youth` en `eventChance`.
 
 **Nieuw JavaScript-bestand of lettertype?** Voeg het ook toe aan de lijst in `sw.js`, anders werkt het niet offline.
 

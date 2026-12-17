@@ -49,6 +49,8 @@ export const UI = {
         if(t.closest('#btn-theme-toggle')) { this.toggleTheme(); return; }
         const themeBtn = t.closest('[data-theme-set]');
         if(themeBtn) { if(themeBtn.dataset.themeSet !== Store.state.ui.theme) this.toggleTheme(); return; }
+        const youthTab = t.closest('[data-youth-team]');
+        if(youthTab) { Store.state.ui.youthTeam = youthTab.dataset.youthTeam; Store.save(); this.render(); return; }
         const mkFilter = t.closest('[data-market-filter]');
         if(mkFilter) { const [k, v] = mkFilter.dataset.marketFilter.split(':'); Engine.setMarketFilter(k, v); return; }
         const midweekBtn = t.closest('[data-midweek]');

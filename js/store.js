@@ -243,7 +243,7 @@ export const Store = {
         this.state.market = [];
         this.state.transferList = [];
         this.state.incomingOffers = [];
-        this.state.youthAcademy = [];
+        this.state.youthAcademy = []; this.state.youth = null;
         this.state.training = { selected: [], done: false };
         this.state.backup = null;
         this.state.priceVersion = 2;

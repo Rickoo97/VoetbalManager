@@ -5,6 +5,7 @@ import { UI } from './ui.js';
 import { CareerMethods } from './career.js';
 import { ConditionMethods } from './condition.js';
 import { PricingMethods } from './pricing.js';
+import { YouthMethods } from './youth.js';
 import { SponsorMethods } from './sponsorship.js';
 import { Cards } from './cards.js';
 import { ScoutingMethods } from './scouting.js';
@@ -888,60 +889,6 @@ createPlayer(posOverride, ageOverride) {
         return Math.round(12000 * divFactor * (1 + 0.25 * (stadiumLevel - 1)));
     },
 
-    scoutYouth() {
-        if(Store.state.club.facilities.training < 3) return UI.toast("Je hebt Training Level 3 nodig!");
-        const cost = Math.round(25000 * (1 - 0.4 * this.staffQ('youth')) / 500) * 500;
-        if(Store.state.club.budget < cost) return UI.toast(`Scouten kost ${UTILS.fmtMoney(cost)}`);
-        Store.state.club.budget -= cost;
-        const lvl = Store.state.club.facilities.training;
-        const talent = this.createPlayer(null, 15 + UTILS.rand(0,1));
-        // Schaal de sub-stats naar het gewenste talentniveau, zodat OVR
-        // en att/def/spd consistent blijven. Beter trainingscomplex = beter talent.
-        const targetOvr = 33 + Math.round(lvl * 1.5) + UTILS.rand(0, 12) + Math.round(this.staffQ('youth') * 6);
-        const scale = targetOvr / Math.max(1, talent.ovr);
-        const clamp = (n) => Math.max(10, Math.min(99, Math.round(n)));
-        talent.att = clamp(talent.att * scale);
-        talent.def = clamp(talent.def * scale);
-        talent.spd = clamp(talent.spd * scale);
-        this.recalcPlayer(talent);
-        // Potentieel pas NA het schalen bepalen (anders lag het plafond veel te laag)
-        // Jeugdtalenten hebben veel groeiruimte; een beter complex trekt betere talenten aan
-        talent.potential = Math.min(94, talent.ovr + UTILS.rand(10, 30) + Math.max(0, lvl - 3) * 3 + Math.round(this.staffQ('youth') * 6));
-        talent.scoutGrade = this.scoutGradeFor(talent, lvl);
-        talent.value = 10000; talent.wage = 100; talent.contractYears = 3;
-        Store.state.youthAcademy.push(talent);
-        Store.save(); UI.render();
-        UI.alert("🔎 Scoutingrapport", `<strong>${talent.name}</strong> (${talent.age} jr, ${talent.pos}) — OVR ${talent.ovr}<br><br>Oordeel van de scout: <strong>${this.scoutGradeLabel(talent.scoutGrade)}</strong><br><small class="muted">Een scout kan zich vergissen. Hoe beter je trainingscomplex, hoe betrouwbaarder het rapport.</small>`);
-    },
-
-    // Scoutingcijfer A-D op basis van het (verborgen) potentieel, met een kans op een
-    // vergissing van één cijfer. Die kans is kleiner bij een hoger trainingsniveau.
-    scoutGradeFor(p, lvl) {
-        const grades = ['A', 'B', 'C', 'D'];
-        let idx = p.potential >= 80 ? 0 : p.potential >= 72 ? 1 : p.potential >= 64 ? 2 : 3;
-        const errChance = Math.max(0.1, 0.35 - (lvl - 3) * 0.06);
-        if(Math.random() < errChance) idx += Math.random() < 0.5 ? -1 : 1;
-        return grades[Math.max(0, Math.min(3, idx))];
-    },
-
-    scoutGradeLabel(g) {
-        return { A: "A — Toptalent 🌟🌟🌟", B: "B — Veelbelovend 🌟🌟", C: "C — Degelijk 🌟", D: "D — Beperkt" }[g] || "Onbekend";
-    },
-
-    promoteYouth(id) {
-        const idx = Store.state.youthAcademy.findIndex(x=>x.id===id); if(idx<0) return;
-        const p = Store.state.youthAcademy[idx];
-        if(Store.state.team.length >= 30) return UI.toast("Selectie is vol!");
-        if(Store.state.club.budget < 5000) return UI.toast("Te weinig geld");
-        Store.state.club.budget -= 5000;
-        p.academy = true;     // zelf opgeleid (voor de mijlpaal 'Eigen kweek')
-        this.recalcPlayer(p); // echt salaris en marktwaarde zodra hij profvoetballer wordt
-        p.contractYears = 3;
-        Store.state.team.push(p); Store.state.youthAcademy.splice(idx, 1);
-        Store.save(); UI.render();
-        UI.alert("🎓 Eigen kweek!", Cards.revealHtml(p, `<strong>${p.name}</strong> tekent zijn eerste profcontract!`, `Scoutingoordeel: ${this.scoutGradeLabel ? this.scoutGradeLabel(p.scoutGrade) : '-'}`));
-    },
-
     extendContract(id) {
         const p = Store.state.team.find(x => x.id === id);
         if(!p) return;
@@ -1507,6 +1454,9 @@ processMatchday(opts = {}) {
         Store.state.market.push(...this.refreshMarket(3)); 
         Store.state.market.sort((a,b)=>b.ovr-a.ovr);
         
+        // 7b. Jeugdelftallen spelen en trainen
+        this.processYouthRound();
+
         // 8. Nieuws genereren over deze speelronde
         this.generateNews();
 
@@ -1791,7 +1741,7 @@ processMatchday(opts = {}) {
         Store.state.incomingOffers = [];
         Store.state.pendingSignings = [];
         Store.state.pendingSales = [];
-        Store.state.youthAcademy = [];
+        Store.state.youthAcademy = []; Store.state.youth = null;
         Store.state.training = { selected: [], done: false };
         // Uitslagen van je vorige club horen niet bij de nieuwe (schema/vorm klopte anders niet)
         Store.state.seasonResults = [];
@@ -2621,35 +2571,8 @@ endSeason() {
         if(bloomers.length) msg += `<br><br>🌟 <strong>Laatbloeier${bloomers.length > 1 ? 's' : ''}:</strong> ${bloomers.join(', ')} ${bloomers.length > 1 ? 'hebben' : 'heeft'} meer in zich dan gedacht.`;
         if(stallers.length) msg += `<br>🐢 <strong>Stagnatie:</strong> ${stallers.join(', ')} lijk${stallers.length > 1 ? 'en' : 't'} minder ver te komen dan verwacht.`;
 
-        // 4a2. JEUGDOPLEIDING: talenten worden ouder en ontwikkelen zich.
-        //      Een beter trainingscomplex geeft extra groei. Op 19 jaar zitten ze
-        //      in hun laatste jaar; op 20 jaar vertrekken ze als je ze niet doorschuift.
-        if(Array.isArray(Store.state.youthAcademy) && Store.state.youthAcademy.length > 0) {
-            const tLvl = Store.state.club.facilities.training;
-            const grown = [], gone = [];
-            Store.state.youthAcademy.forEach(p => {
-                p.age++;
-                let delta = this.developPlayer(p);
-                // Extra groei door de jeugdtrainers (begrensd door het potentieel)
-                const room = Math.max(0, p.potential - p.ovr);
-                const extra = Math.min(room, UTILS.rand(0, Math.max(0, tLvl - 1)));
-                if(extra > 0) {
-                    p.att = Math.min(99, p.att + extra); p.def = Math.min(99, p.def + extra); p.spd = Math.min(99, p.spd + extra);
-                    this.recalcPlayer(p);
-                    delta += extra;
-                }
-                p.value = 10000; p.wage = 100; // jeugdspelers kosten nog (bijna) niets
-                if(delta > 0) grown.push(`${p.name} (+${delta}, nu ${p.ovr})`);
-            });
-            Store.state.youthAcademy = Store.state.youthAcademy.filter(p => {
-                if(p.age >= 20) { gone.push(p.name); return false; }
-                return true;
-            });
-            if(grown.length > 0) msg += `<br><br>🎓 <strong>Jeugdopleiding:</strong><br>- ${grown.join("<br>- ")}`;
-            if(gone.length > 0) msg += `<br><br>🚪 <strong>Te oud voor de jeugd, vertrokken:</strong><br>- ${gone.join("<br>- ")}`;
-            const lastYear = Store.state.youthAcademy.filter(p => p.age >= 19).map(p => p.name);
-            if(lastYear.length > 0) msg += `<br><br>⏳ <strong>Laatste jaar in de jeugd</strong> (schuif ze door of ze vertrekken): ${lastYear.join(", ")}`;
-        }
+        // 4a2. JEUGDACADEMIE: eindstanden, doorstromen en de nieuwe lichting (js/youth.js)
+        msg += this.processYouthSeason();
 
         // 4b. CONTRACTEN: elk seizoen telt af; spelers zonder contract vertrekken
         //     Al verkochte spelers blijven tot de window opengaat, zodat de koper ze krijgt en jij het geld.
@@ -2709,3 +2632,5 @@ Object.assign(Engine, MarketMethods);
 Object.assign(Engine, ConditionMethods);
 // Transferprijzen, onderhandelen en kopers (js/pricing.js)
 Object.assign(Engine, PricingMethods);
+// Jeugdacademie: onder 15, onder 18 en onder 20 (js/youth.js)
+Object.assign(Engine, YouthMethods);
