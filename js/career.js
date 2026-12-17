@@ -25,6 +25,7 @@ export const ACHIEVEMENTS = [
     { id: 'giant_killer',  icon: '🗡️', name: 'Reuzendoder',         desc: 'Win de beker met een club uit Divisie 3.',         check: s => s.career.stats.cupWinFromDiv3 >= 1 },
     { id: 'season_unbeaten', icon: '🛡️', name: 'Ongeslagen seizoen', desc: 'Verlies geen enkele competitiewedstrijd in een seizoen.', check: s => s.career.stats.unbeatenSeasons >= 1 },
     { id: 'youth_star',    icon: '🎓', name: 'Eigen kweek',         desc: 'Een zelf opgeleide speler bereikt OVR 75.',        check: s => (s.team || []).some(p => p.academy && p.ovr >= 75) },
+    { id: 'youth_title',   icon: '🏫', name: 'Jeugdkampioen',      desc: 'Word kampioen met een van je jeugdelftallen.',     check: s => (s.career.stats.youthTitles || 0) >= 1 },
     { id: 'millionaire',   icon: '💰', name: 'Miljonair',           desc: 'Heb meer dan € 5.000.000 op de bank.',             check: s => s.club.budget >= 5000000 },
     { id: 'debt_free',     icon: '🧾', name: 'Uit het dal',         desc: 'Werk een schuld helemaal weg.',                    check: s => s.career.stats.debtsCleared >= 1 },
     { id: 'objective_3',   icon: '📋', name: 'Betrouwbare kracht',  desc: 'Haal 3 keer het doel van het bestuur.',            check: s => s.career.stats.objectivesMet >= 3 },
@@ -430,8 +431,8 @@ export const CareerMethods = {
                     const gain = Math.min(3, p.potential - p.ovr);
                     p.att = Math.min(99, p.att + gain); p.def = Math.min(99, p.def + gain); p.spd = Math.min(99, p.spd + gain);
                     this.recalcPlayer(p); p.value = 10000; p.wage = 100;
-                    UI.alert("🇳🇱 Jeugdinterland", `Jeugdspeler <strong>${p.name}</strong> blonk uit bij Oranje Onder-${p.age <= 17 ? 17 : 19} en groeit <strong>+${gain}</strong> (nu ${p.ovr}).`);
-                    this.addNews(`🇳🇱 ${p.name} (${club.name}) maakt indruk bij een jeugdinterland.`);
+                    UI.alert("🌍 Jeugdinterland", `${p.flag || ''} <strong>${p.name}</strong> blonk uit bij het nationale jeugdteam onder ${p.age < 15 ? 15 : p.age < 18 ? 18 : 20} en groeit <strong>+${gain}</strong> (nu ${p.ovr}).`);
+                    this.addNews(`🌍 ${p.name} (${club.name}) maakt indruk bij een jeugdinterland.`);
                 }
             },
         ];

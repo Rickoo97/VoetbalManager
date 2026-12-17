@@ -2,6 +2,7 @@ import { Store } from './store.js';
 import { CONFIG } from './config.js';
 import { UTILS } from './utils.js';
 import { Engine } from './engine.js';
+import { YouthAcademyView } from './youthview.js';
 import { ACHIEVEMENTS } from './career.js';
 import { Cards } from './cards.js';
 import { STAFF_ROLES } from './staff.js';
@@ -182,6 +183,12 @@ export const Views = {
             const up = tl.lines.filter(x => /\(\+[1-9]/.test(x));
             if(up.length) alerts.push(`<div class="alert-row good" data-nav-tab="training">💪 <span><strong>Training:</strong> ${up.map(esc).join(', ')}</span></div>`);
         }
+        // Jeugdacademie: wat je niet wilt missen
+        const ya = Engine.youthOpen() ? S.youth : null;
+        if(ya && ya.cand) alerts.push(`<div class="alert-row info" data-nav-tab="youth">🔎 <span><strong>Je scout is terug</strong>: kies één van drie talenten</span></div>`);
+        if(ya && ya.intake && ya.intake.n) alerts.push(`<div class="alert-row good" data-nav-tab="youth">🎓 <span><strong>Nieuwe lichting</strong>: ${ya.intake.n} jongens van 13${ya.intake.best === 'A' ? ', met een toptalent!' : ''}</span></div>`);
+        const lastYear = ya && S.game.day >= 25 ? (S.youthAcademy || []).filter(p => p.age >= 19) : [];
+        if(lastYear.length) alerts.push(`<div class="alert-row warn" data-nav-tab="youth">⏳ <span><strong>Bijna te oud voor de jeugd</strong>: ${lastYear.slice(0, 3).map(p => `${esc(p.name)} (${p.ovr})`).join(', ')}${lastYear.length > 3 ? ' …' : ''}</span></div>`);
         if(Store.backupDue()) alerts.push(`<div class="alert-row warn alert-backup">💾 <span><strong>Bewaar een back-up.</strong> ${Store.browserMayForget() ? 'Deze browser kan je spel wissen als je een week niet speelt. Zet het spel ook op je beginscherm.' : 'Dan ben je je carrière niet kwijt als je browser wordt opgeschoond.'}</span>
             <span class="alert-actions"><button type="button" class="primary" data-backup>Bewaar</button><button type="button" class="secondary" data-backup-later>Later</button></span></div>`);
         const eu = Engine.getNextEuropeMatch();
@@ -682,9 +689,9 @@ export const Views = {
                     <div>
                         <div class="club-row"><span class="muted">Van:</span> ${clubBadge} <strong>${o.club}</strong></div>
                         <div style="margin-top:4px"><span class="muted">Op:</span> <strong>${o.playerName}</strong></div>
-                        <div style="margin-top:4px"><span class="muted">Bod:</span> <span style="color:#22c55e; font-weight:bold">${UTILS.fmtMoney(o.amount)}</span></div>
+                        <div style="margin-top:4px"><span class="muted">Bod:</span> <span style="color:#22c55e; font-weight:bold">${UTILS.fmtMoney(o.amount)}</span>${(pl => pl ? ` <span class="muted" style="font-size:12px">(waarde ${UTILS.fmtShort(pl.value)})</span>` : '')(Store.state.team.find(x => x.id === o.playerId))}</div>
                     </div>
-                    <div style="display:flex; gap:5px;"><button class="primary btn-acc" data-id="${o.id}">✅</button><button class="danger btn-rej" data-id="${o.id}">❌</button></div>
+                    <div style="display:flex; gap:5px;"><button class="primary btn-acc" data-id="${o.id}">Bekijk</button><button class="danger btn-rej" data-id="${o.id}" >Afwijzen</button></div>
                 </div>`; 
             });
             offersHtml += `</div>`;
@@ -710,30 +717,37 @@ export const Views = {
             <p class="muted" style="font-size:12px">Zonder scout in een regio zie je alleen een schatting van ${CONFIG.scoutRangeWidth} punten breed. Losse speler scouten: ${UTILS.fmtMoney(Engine.singleScoutCost())} (🔎).</p>
             <div class="scout-list">${regionRows}</div></details>`;
 
-        let marketHtml = `${scoutHtml}<h3>🛒 Spelers Kopen</h3><div class="card"><table><thead><tr><th>Pos</th><th>Naam</th><th>OVR</th><th>Van</th><th>Waarde Indicatie</th><th>Actie</th></tr></thead><tbody>`;
-        Store.state.market.forEach(p=>{
-            const known = Engine.isScouted(p);
-            let c = known && p.ovr>=70 ? "color:#22c55e" : "";
-            let min = Math.round(p.value * 0.9), max = Math.round(p.value * 1.3);
-            if(!known) { const [lo, hi] = Engine.ratingRange(p); min = Math.round(lo * lo * 25 * 0.9); max = Math.round(hi * hi * 25 * 1.3); }
-            const face = UTILS.getPlayerFace(p, 38, { club: p.fromClub || 'Vrije speler' });
-            const potentialTag = (known && p.potential && p.potential >= p.ovr + 10) ? ` <span title="Groot potentieel" style="font-size:11px">🌟</span>` : "";
-            marketHtml+=`<tr>
-                <td><span class="pill ${p.pos === 'K' ? 'pill-gk' : ''}">${p.pos}</span></td>
-                <td>
-                    <div class="club-row">
-                        ${face}
-                        <div><strong>${p.flag || ''} ${p.name}</strong>${potentialTag}${p.bargain ? ' <span class="bargain-tag">🔥 Koopje</span>' : ''}<br><span class="muted">${p.age} jr${Engine.canLoanIn(p) ? ' · huurbaar' : ''}</span></div>
-                    </div>
-                </td>
-                <td style="${c};font-weight:bold">${known ? p.ovr : `<span class="ovr-range" title="Schatting: niet gescout">${Engine.ovrLabel(p)}</span>`}</td>
-                <td class="muted" style="font-size:12px">${p.fromClub || '-'}</td>
-                <td class="money">${UTILS.fmtMoney(min)} - ${UTILS.fmtMoney(max)}</td>
-                <td><div style="display:flex; gap:4px"><button class="primary btn-bid" data-id="${p.id}">Bied</button>${Engine.canLoanIn(p) ? `<button class="secondary" title="Huren tot einde seizoen (${UTILS.fmtMoney(Engine.loanFee(p))})" onclick="Engine.loanIn('${p.id}')">Huur</button>` : ''}${known ? '' : `<button class="secondary" title="Scout deze speler (${UTILS.fmtMoney(Engine.singleScoutCost())})" onclick="Engine.scoutPlayer('${p.id}')">🔎</button>`}</div></td>
-            </tr>`;
+        // --- SPELERS KOPEN: filters + lijst die op een telefoon past ---
+        const F = { pos: 'ALL', sort: 'ovr', can: false, ...(Store.state.ui.marketFilter || {}) };
+        const inXI = new Map(Engine.getLineupPlayers().map(p => [p.id, p]));
+        const worst = g => Math.min(...[...inXI.values()].filter(p => Engine.getPosGroup(p.pos) === g).map(p => p.ovr), 99);
+        const rows = Store.state.market.map(p => {
+            const known = Engine.isScouted(p), [lo, hi] = Engine.valueRange(p), refusal = Engine.ambitionRefusal(p);
+            return { p, known, lo, hi, refusal, est: known ? p.ovr : Engine.ratingRange(p)[0] + 5, gain: known ? p.ovr - worst(Engine.getPosGroup(p.pos)) : 0 };
         });
-        marketHtml+=`</tbody></table></div>`;
-        
+        const list = rows.filter(r => (F.pos === 'ALL' || Engine.getPosGroup(r.p.pos) === F.pos) && (!F.can || (!r.refusal && r.lo <= Store.state.club.budget)))
+            .sort((a, b) => F.sort === 'price' ? a.lo - b.lo : F.sort === 'age' ? a.p.age - b.p.age : b.est - a.est);
+        const chip = (k, v, label) => `<button type="button" class="chip ${F[k] === v ? 'active' : ''}" data-market-filter="${k}:${v}" aria-pressed="${F[k] === v}">${label}</button>`;
+        const filterHtml = `<div class="mk-filters">
+            <div class="chips">${chip('pos', 'ALL', 'Alle')}${chip('pos', 'GK', 'Keeper')}${chip('pos', 'DEF', 'Verdediging')}${chip('pos', 'MID', 'Midden')}${chip('pos', 'ATT', 'Aanval')}</div>
+            <div class="mk-sort"><label>Sorteer <select onchange="Engine.setMarketFilter('sort', this.value)"><option value="ovr" ${F.sort === 'ovr' ? 'selected' : ''}>Rating</option><option value="price" ${F.sort === 'price' ? 'selected' : ''}>Prijs</option><option value="age" ${F.sort === 'age' ? 'selected' : ''}>Leeftijd</option></select></label>
+            <label><input type="checkbox" ${F.can ? 'checked' : ''} onchange="Engine.setMarketFilter('can', this.checked)"> Alleen haalbaar</label></div></div>`;
+        const rowHtml = list.map(({ p, known, lo, hi, refusal, gain }) => {
+            const wait = Engine.talksBlocked(p), room = known ? Engine.growthLevel(p) : 0;
+            const tags = [p.bargain ? '<span class="bargain-tag">🔥 Koopje</span>' : '', gain >= 2 && !refusal ? `<span class="mk-tag mk-up">+${gain} op je basis</span>` : '',
+                room === 3 ? '<span class="mk-tag">🌟 Talent</span>' : '', refusal ? `<span class="mk-tag mk-no">Wil niet naar Divisie ${Store.state.club.division}</span>` : '', wait ? `<span class="mk-tag mk-no">Praat over ${wait} rondes weer</span>` : ''].filter(Boolean).join('');
+            const price = known ? UTILS.fmtShort(lo) : `${UTILS.fmtShort(lo)} - ${UTILS.fmtShort(hi)}`;
+            return `<div class="mk-row ${refusal ? 'mk-off' : ''}">
+                <div class="mk-face">${UTILS.getPlayerFace(p, 40, { club: p.fromClub || 'Vrije speler' })}</div>
+                <div class="mk-main"><strong>${p.flag || ''} ${UTILS.escapeHtml(p.name)}</strong><span class="muted">${p.pos} · ${p.age} jr · ${UTILS.escapeHtml(p.fromClub || '-')}</span></div>
+                <div class="mk-ovr">${known ? p.ovr : `<span class="ovr-range" title="Schatting: niet gescout">${Engine.ovrLabel(p)}</span>`}</div>
+                ${tags ? `<div class="mk-tags">${tags}</div>` : ''}
+                <div class="mk-foot"><div class="mk-price"><span class="muted">Vraagprijs</span><strong class="${lo > Store.state.club.budget ? 'mk-high' : ''}">${price}</strong></div>
+                <div class="mk-actions">${known ? '' : `<button class="secondary" title="Scout deze speler (${UTILS.fmtMoney(Engine.singleScoutCost())})" aria-label="Scout ${UTILS.escapeHtml(p.name)}" onclick="Engine.scoutPlayer('${p.id}')">🔎</button>`}${Engine.canLoanIn(p) && !refusal ? `<button class="secondary" title="Huren tot einde seizoen (${UTILS.fmtMoney(Engine.loanFee(p))})" onclick="Engine.loanIn('${p.id}')">Huur</button>` : ''}<button class="primary btn-bid" data-id="${p.id}" ${refusal || wait ? 'disabled' : ''}>Bied</button></div></div>
+            </div>`;
+        }).join('');
+        const marketHtml = `${scoutHtml}<h3>🛒 Spelers kopen <span class="muted" style="font-weight:500">(${list.length})</span></h3>${filterHtml}<div class="card mk-list">${rowHtml || '<p class="muted" style="text-align:center; padding:16px">Niemand voldoet aan je filters. Elke speelronde komen er nieuwe spelers bij.</p>'}</div>`;
+
         // --- HUREN & VERHUREN ---
         const loansIn = Store.state.team.filter(p => p.loan);
         const canOut = Store.state.team.filter(p => Engine.canLoanOut(p));
@@ -758,44 +772,7 @@ export const Views = {
         return d;
     },
 
-    YouthAcademy() {
-        const d=document.createElement('div');
-        const level = Store.state.club.facilities.training;
-        if(level < 3) { d.innerHTML = `<h2>Jeugdopleiding</h2><div class="card" style="text-align:center; padding:40px;"><h1 style="font-size:40px">🔒</h1><h3>Academy Gesloten</h3><p class="muted">Je hebt <strong>Trainingscomplex Niveau 3</strong> nodig.</p><p>Huidig niveau: ${level}</p></div>`; return d; }
-        
-        let listHtml = "";
-        if(Store.state.youthAcademy.length === 0) { listHtml = `<p class="muted">Geen talenten. Stuur de scout op pad!</p>`; } 
-        else {
-            listHtml = `<table><thead><tr><th>Pos</th><th>Naam / scout</th><th>OVR</th><th>Actie</th></tr></thead><tbody>`;
-            Store.state.youthAcademy.forEach(p => { 
-                const face = UTILS.getPlayerFace(p, 38, { club: Store.state.club.name });
-                // Scoutingoordeel (A-D) i.p.v. het exacte potentieel: de scout kan zich vergissen
-                let potHtml;
-                if(p.scoutGrade) {
-                    const col = { A: '#22c55e', B: '#22c55e', C: '#facc15', D: 'var(--text-muted)' }[p.scoutGrade];
-                    potHtml = `<span style="color:${col}; font-weight:bold">${Engine.scoutGradeLabel(p.scoutGrade)}</span>`;
-                } else {
-                    const gap = (p.potential || p.ovr) - p.ovr;
-                    potHtml = gap >= 15 ? `<span style="color:#22c55e; font-weight:bold">🌟🌟🌟 Toptalent</span>` : gap >= 8 ? `<span style="color:#22c55e">🌟🌟 Veelbelovend</span>` : gap >= 3 ? `<span style="color:#facc15">🌟 Beperkt</span>` : `<span class="muted">-</span>`;
-                }
-                if(p.age >= 19) potHtml += `<br><span style="color:#f97316; font-size:11px">⏳ Laatste jaar</span>`;
-                listHtml += `<tr>
-                    <td>${p.pos}</td>
-                    <td>
-                        <div class="club-row">
-                            ${face}
-                            <div><strong>${p.flag || ''} ${p.name}</strong> (${p.age} jr)<br><span style="font-size:12px">${potHtml}</span></div>
-                        </div>
-                    </td>
-                    <td>${p.ovr}</td>
-                    <td><button class="primary btn-sign" data-id="${p.id}">Contract (€ 5.000)</button></td>
-                </tr>`; 
-            });
-            listHtml += `</tbody></table>`;
-        }
-        d.innerHTML = `<h2>Jeugdopleiding</h2><div class="card" style="display:flex; justify-content:space-between; align-items:center"><div><h3>Hoofd Scout</h3><div class="muted">Kost per sessie: <strong>€ 25.000</strong></div><div class="muted" style="font-size:12px; margin-top:4px">Talenten groeien elk seizoen (sneller met een beter trainingscomplex). Op 20 jaar vertrekken ze als je ze niet doorschuift.</div></div><button class="primary" id="btn-scout">🔎 Scout Talent</button></div><h3>Gescout Talent</h3><div class="card">${listHtml}</div>`;
-        return d;
-    },
+    YouthAcademy() { return YouthAcademyView(); }, // js/youthview.js
 
     Tactics() {
         const d=document.createElement('div');
@@ -974,10 +951,10 @@ export const Views = {
             impactRow('👥 Spelers per sessie', `${slotsNow}`, (slotsNext !== null && slotsNext !== slotsNow) ? `${slotsNext}` : null),
         ];
         trainingRows.push(youthUnlocked
-            ? impactRow('🎓 Jeugdopleiding', '🔓 Ontgrendeld', null)
-            : impactRow('🎓 Jeugdopleiding', '🔒 Vereist Lvl 3', f.training + 1 >= 3 ? '🔓 Ontgrendeld' : null));
+            ? impactRow('🎓 Groei in de jeugd', `${Engine.youthGrowthPerSeason(f.training).toFixed(1).replace('.', ',')} per seizoen`, nextTraining ? `${Engine.youthGrowthPerSeason(nextTraining).toFixed(1).replace('.', ',')} per seizoen` : null)
+            : impactRow('🎓 Jeugdacademie', '🔒 Vereist Lvl 3', f.training + 1 >= 3 ? '🔓 Drie elftallen' : null));
 
-        const trainingCard = buildCard('training', '🏋️', 'Training', 'Meer en snellere spelersgroei, en de sleutel tot je jeugdopleiding.', trainingRows);
+        const trainingCard = buildCard('training', '🏋️', 'Training', 'Meer en snellere spelersgroei, en de sleutel tot je jeugdacademie.', trainingRows);
 
         // --- MEDISCH ---
         const nextMedical = f.medical < 8 ? f.medical + 1 : null;

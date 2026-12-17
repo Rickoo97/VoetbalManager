@@ -11,7 +11,7 @@ export const STAFF_ROLES = {
     assistant: { icon: '🧠', name: 'Assistent-trainer', effect: q => `+${(q * 2).toFixed(1)} teamsterkte in wedstrijden · ${Math.round(q * 15)}% meer trainingsgroei · advies in de rust` },
     gk:        { icon: '🧤', name: 'Keeperstrainer',    effect: q => `keepers groeien sneller in training · keeper +${Math.round(q * 4)} bij strafschoppen` },
     physio:    { icon: '🩺', name: 'Fysiotherapeut',     effect: q => `${Math.round(q * 40)}% minder blessures · ${q >= 0.5 ? 'blessures 1 week korter · ' : ''}spelers herstellen sneller (+${Math.round(q * CONFIG.condition.recovery.physio * 100)}%)` },
-    youth:     { icon: '🎓', name: 'Hoofd jeugdopleiding', effect: q => `jeugdtalenten +${Math.round(q * 6)} rating en meer potentieel · scouten ${Math.round(q * 40)}% goedkoper` },
+    youth:     { icon: '🎓', name: 'Hoofd jeugdopleiding', effect: q => `betere lichtingen · jeugd groeit +${(q * CONFIG.youth.growth.staff).toFixed(1).replace('.', ',')} per seizoen · scoutreizen ${Math.round(q * 40)}% goedkoper${q >= 0.6 ? ' en één extra' : ''}` },
     scout:     { icon: '🔭', name: 'Hoofdscout',         effect: q => `schattingen ${Math.round(q * 50)}% nauwkeuriger · losse rapporten ${Math.round(q * 50)}% goedkoper` }
 };
 
