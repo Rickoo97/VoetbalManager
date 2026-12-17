@@ -166,7 +166,7 @@ export const ClubHistoryMethods = {
             <div class="prof-card">${Cards.render(p, { size: 'md', growth })}</div>
             <div class="prof-info">
                 <div class="prof-pot"><div class="muted" style="font-size:11px; text-transform:uppercase; letter-spacing:.5px">Potentieel</div>${this.starHtml(est.stars)}<div style="font-size:13px">${potTxt}${est.exact ? '' : ' <span class="muted">(schatting)</span>'}${growth === 0 ? ' <span class="pot-max">Plafond bereikt</span>' : ''}</div></div>
-                ${row('Leeftijd', p.age + ' jr')}${row('Positie', p.pos)}${row('Contract', (p.contractYears ?? '-') + ' jr')}${row('Salaris', UTILS.fmtMoney(p.wage || 0) + '/wk')}${row('Waarde', UTILS.fmtMoney(p.value || 0))}
+                ${row('Leeftijd', p.age + ' jr')}${row('Positie', p.pos)}${Store.state.team.includes(p) ? row('Conditie', this.condHtml(p)) : ''}${row('Contract', (p.contractYears ?? '-') + ' jr')}${row('Salaris', UTILS.fmtMoney(p.wage || 0) + '/wk')}${row('Waarde', UTILS.fmtMoney(p.value || 0))}
                 ${row('Voor de club', `${ch.apps} duels · ${ch.goals} goals`)}${row('Dit seizoen', `${p.seasonApps || 0} van ${seasonLen} duels`)}
             </div>
         </div>

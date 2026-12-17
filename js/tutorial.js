@@ -6,11 +6,11 @@ import { Engine } from './engine.js';
 
 export const TIPS = {
     dashboard: 'Dit is je cockpit: je volgende wedstrijd, meldingen en de stand van je club. Met <strong>▶ Speel wedstrijd</strong> speel je een speelronde.',
-    squad: 'Je selectie. Tik op een speler voor zijn <strong>profiel, potentieel (★) en groeigrafiek</strong>. Verkopen en verlengen kan in de lijst, op de kaarten en in het profiel.',
-    training: 'Kies elke week spelers om te trainen. <strong>Jonge spelers</strong> groeien het snelst, tot hun potentieel. Na een training zijn ze een week moe.',
+    squad: 'Je selectie. Het balkje is de <strong>conditie</strong>: wedstrijden kosten energie, elke week herstelt een deel. Tik op een speler voor zijn <strong>profiel, potentieel (★) en groeigrafiek</strong>. Verkopen en verlengen kan in de lijst, op de kaarten en in het profiel.',
+    training: 'Kies elke week spelers om te trainen. <strong>Jonge spelers</strong> groeien het snelst, tot hun potentieel. Geen zin om steeds te kiezen? Zet <strong>automatisch trainen</strong> aan.',
     transfers: 'Koop en verkoop spelers. Niet-gescoute spelers zie je als een <strong>schatting</strong> (bijv. 60-70): huur scouts in voor zekerheid.',
     youth: 'Je jeugdopleiding levert elk seizoen talenten. Schuif ze door voor ze 20 worden, anders vertrekken ze.',
-    tactics: 'Kies je formatie en sleep spelers naar een plek. <strong>Groen</strong> = goede positie. Sommige tactieken zijn sterk tegen andere: kijk naar de tip bij je volgende tegenstander.',
+    tactics: 'Kies je formatie en sleep spelers naar een plek. <strong>Groen</strong> = goede positie. Let op de conditie: vermoeide spelers zijn zwakker en sneller geblesseerd. Sommige tactieken zijn sterk tegen andere: kijk naar de tip bij je volgende tegenstander.',
     league: 'De stand van je divisie. De <strong>top 2 promoveert</strong>, de laatste 2 degraderen. Top 4 in de Eredivisie = Europees voetbal!',
     club: 'Faciliteiten: een groter stadion geeft meer recette en thuisvoordeel, een beter trainingscomplex snellere groei en een nauwkeuriger potentieel.',
     sponsors: 'Vul alle sponsorplekken: shirt, mouw, rug, stadionnaam en reclameborden. Een <strong>prestatiecontract</strong> betaalt minder vast maar meer bonus.',

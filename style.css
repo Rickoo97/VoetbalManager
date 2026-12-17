@@ -1,4 +1,5 @@
 /* --- LETTERTYPE: Barlow Condensed (SIL OFL) voor cijfers en koppen, lokaal voor offline --- */
+@font-face { font-family: 'Inter'; font-weight: 100 900; font-style: normal; font-display: swap; src: url('fonts/inter-latin-wght-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Barlow Condensed'; font-weight: 500; font-style: normal; font-display: swap; src: url('fonts/barlow-condensed-latin-500-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Barlow Condensed'; font-weight: 600; font-style: normal; font-display: swap; src: url('fonts/barlow-condensed-latin-600-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-style: normal; font-display: swap; src: url('fonts/barlow-condensed-latin-700-normal.woff2') format('woff2'); }
@@ -166,6 +167,7 @@ body {
   display: flex;
   gap: 10px;
 }
+.wk { display: none; } /* 'wk' voor het weeknummer, alleen op mobiel (daar vervalt het label) */
 
 /* VIEW CONTAINER */
 .view-container {
@@ -539,6 +541,35 @@ tr.my-club { font-weight: bold; background: var(--accent-soft) !important; outli
 .facility-body { padding: 14px 18px 18px; }
 .facility-body .impact-row { flex-wrap: wrap; row-gap: 0; }        /* lange bedragen naar een tweede regel */
 .facility-body .impact-row > div { margin-left: auto; }
+
+/* Conditie (js/condition.js): balkje + percentage */
+.cond { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; vertical-align: middle; --cond: #22c55e; }
+.cond-mid { --cond: #f59e0b; } .cond-low { --cond: #ef4444; }
+.cond-bar { display: inline-block; width: 34px; height: 6px; border-radius: 3px; overflow: hidden; background: rgba(127,127,127,0.35); }
+.cond-bar i { display: block; height: 100%; background: var(--cond); }
+.cond b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.pc-cond { display: flex; align-items: center; justify-content: space-between; height: 18px; padding: 0 2px; font-family: var(--font-family); font-size: 11px; }
+.pcard .cond-bar { width: 48px; background: rgba(0,0,0,0.25); }
+.pcard:not(.pcard-elite) .cond { --cond: #15803d; } .pcard:not(.pcard-elite) .cond-mid { --cond: #fde047; } .pcard:not(.pcard-elite) .cond-low { --cond: #b91c1c; }
+.player-node .cond { display: flex; justify-content: center; margin: 5px 0 1px; }
+.player-node .cond-bar { width: 36px; height: 5px; background: rgba(0,0,0,0.55); }
+.hero-midweek { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); font-size: 13px; display: grid; gap: 8px; }
+.hero-midweek .chips { justify-content: center; }
+button.chip { color: inherit; font: inherit; } button.chip.active { color: var(--accent-contrast); font-weight: bold; }
+
+/* Knoppenrij, schakelaar met uitleg en bestand kiezen */
+.btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.btn-row button { flex: 1 1 auto; min-height: 44px; }
+.btn-row button:disabled { opacity: 0.45; cursor: default; }
+.switch-row { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
+.switch-row input { width: 22px; height: 22px; flex-shrink: 0; margin: 0; accent-color: var(--accent); }
+.switch-row small { display: block; margin-top: 2px; font-size: 12px; }
+.last-training { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); font-size: 13px; }
+.file-btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin-bottom: 10px; border-radius: 8px; border: 1px dashed var(--border); cursor: pointer; font-size: 14px; font-weight: 600; }
+.file-btn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.file-btn:focus-within { outline: 2px solid var(--accent); }
+.alert-backup { flex-wrap: wrap; } .alert-backup > span:not(.alert-actions):not(.ic-wrap) { flex: 1 1 200px; }
+.alert-actions { display: flex; gap: 8px; } .alert-actions button { min-height: 40px; padding: 8px 14px; font-size: 13px; }
 
 /* Getekende gebouwen (js/buildings.js) */
 .facility-scene { position: relative; aspect-ratio: 400 / 260; overflow: hidden; background: #2f4a3a; scroll-margin-top: 12px; }
@@ -925,21 +956,26 @@ body.light-mode .player-face { border-color: rgba(0,0,0,0.08); }
   /* 5. Header compacter maken */
   .top-header {
     height: auto;
-    padding: 15px;
+    padding: calc(8px + env(safe-area-inset-top)) 15px 10px; /* onder de statusbalk/notch als app op de iPhone */
     flex-direction: column;     /* Onder elkaar */
-    gap: 15px;
+    gap: 6px;
   }
 
+  /* Eén regel met cijfers: club, divisie, budget en week spreken voor zich */
   .stats-group {
     width: 100%;
     display: flex;
+    align-items: center;
     justify-content: space-between;
-    flex-wrap: wrap;
     gap: 10px;
   }
 
-  .stat-item .label { font-size: 9px; }
-  .stat-item strong { font-size: 17px; }
+  .stat-item .label { display: none; }
+  .stat-item strong { font-size: 16px; white-space: nowrap; }
+  .stat-item:first-child { min-width: 0; }
+  #club-name, #club-name > div { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .wk { display: inline; }
+  #btn-theme-toggle { display: none; } /* op mobiel bij Instellingen */
 
   .actions-group {
     width: 100%;
@@ -949,7 +985,8 @@ body.light-mode .player-face { border-color: rgba(0,0,0,0.08); }
 
   .actions-group button {
     flex: 1;                    /* Knoppen vullen de breedte */
-    padding: 12px;              /* Makkelijker te raken */
+    padding: 8px 12px;
+    min-height: 42px;           /* Makkelijk te raken */
   }
 
   /* 6. Tabellen fixen op mobiel */

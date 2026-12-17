@@ -13,6 +13,14 @@ document.addEventListener('DOMContentLoaded', () => {
     Store.init();
     UI.init();
     startIconObserver(); // emoji in de interface -> iconen (js/icons.js)
+    Store.askPersistentStorage();
+    // Windows heeft zelf geen vlag-emoji: die laden we pas na de start, zodat het spel er nooit op wacht
+    if(/Windows/.test(navigator.userAgent)) {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap';
+        document.head.appendChild(link);
+    }
 });
 
 // 3. PWA: service worker registreren (offline spelen + installeerbaar)

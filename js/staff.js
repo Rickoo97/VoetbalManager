@@ -10,7 +10,7 @@ import { UI } from './ui.js';
 export const STAFF_ROLES = {
     assistant: { icon: '🧠', name: 'Assistent-trainer', effect: q => `+${(q * 2).toFixed(1)} teamsterkte in wedstrijden · ${Math.round(q * 15)}% meer trainingsgroei · advies in de rust` },
     gk:        { icon: '🧤', name: 'Keeperstrainer',    effect: q => `keepers groeien sneller in training · keeper +${Math.round(q * 4)} bij strafschoppen` },
-    physio:    { icon: '🩺', name: 'Fysiotherapeut',     effect: q => `${Math.round(q * 40)}% minder blessures · ${q >= 0.5 ? 'blessures 1 week korter' : 'iets sneller herstel'}` },
+    physio:    { icon: '🩺', name: 'Fysiotherapeut',     effect: q => `${Math.round(q * 40)}% minder blessures · ${q >= 0.5 ? 'blessures 1 week korter · ' : ''}spelers herstellen sneller (+${Math.round(q * CONFIG.condition.recovery.physio * 100)}%)` },
     youth:     { icon: '🎓', name: 'Hoofd jeugdopleiding', effect: q => `jeugdtalenten +${Math.round(q * 6)} rating en meer potentieel · scouten ${Math.round(q * 40)}% goedkoper` },
     scout:     { icon: '🔭', name: 'Hoofdscout',         effect: q => `schattingen ${Math.round(q * 50)}% nauwkeuriger · losse rapporten ${Math.round(q * 50)}% goedkoper` }
 };
@@ -133,6 +133,10 @@ export const StaffMethods = {
         const pick = right ? best : UTILS.choice(Object.keys(CONFIG.tactics));
         const diff = (info.my ?? 0) - (info.their ?? 0);
         let talk = diff < 0 ? 'Moedig ze aan, we kunnen dit nog draaien.' : diff > 0 ? 'Houd ze rustig, niet te gretig worden.' : 'Een duwtje in de rug kan helpen.';
+        // Iemand stuk en een frisse bankspeler op die positie? Dan is dat het belangrijkste advies
+        const tired = [...(info.lineup || [])].filter(p => p.pos !== 'K' && p.cond < CONFIG.condition.tired - 10).sort((a, b) => a.cond - b.cond)[0];
+        const fresh = tired && (info.bench || []).filter(p => this.getPosGroup(p.pos) === this.getPosGroup(tired.pos) && p.cond >= CONFIG.condition.fit && p.ovr >= tired.ovr - 8).sort((a, b) => b.ovr - a.ovr)[0];
+        if(fresh) talk += ` ${UTILS.escapeHtml(tired.name)} is moe (${tired.cond}%): breng ${UTILS.escapeHtml(fresh.name)} erin.`;
         const m = Store.state.staff.assistant;
         if(!pick) return `🧠 ${UTILS.escapeHtml(m.name)}: "${talk}"`;
         return `🧠 ${UTILS.escapeHtml(m.name)}: "${pick === myTac ? 'Blijf bij deze tactiek.' : `Schakel over op ${CONFIG.tactics[pick].name}.`} ${talk}"`;

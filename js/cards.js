@@ -34,7 +34,7 @@ export const Cards = {
         return `<div class="pc-growth" title="Groeiruimte: ${label}"><span>Groei</span><span class="pc-growth-bars" role="img" aria-label="Groeiruimte: ${label}">${[1, 2, 3].map(i => `<i class="${i <= level ? 'on' : ''}"></i>`).join('')}</span></div>`;
     },
 
-    // opts: { size: 'sm'|'md'|'lg', ovrLabel: tekst i.p.v. de rating (bijv. "60-70"), growth: 0-3 (Engine.growthLevel), footer: html, badge: html }
+    // opts: { size: 'sm'|'md'|'lg', ovrLabel: tekst i.p.v. de rating (bijv. "60-70"), growth: 0-3 (Engine.growthLevel), cond: html (Engine.condHtml), footer: html, badge: html }
     render(p, opts = {}) {
         const t = this.tier(p.ovr);
         const size = opts.size || 'md';
@@ -59,6 +59,7 @@ export const Cards = {
                 <div><span>SNL</span><b>${opts.ovrLabel ? '?' : (p.spd ?? '-')}</b></div>
             </div>
             ${opts.growth !== undefined ? this.growthHtml(opts.growth) : ''}
+            ${opts.cond ? `<div class="pc-cond"><span>Conditie</span>${opts.cond}</div>` : ''}
             ${opts.footer ? `<div class="pc-footer">${opts.footer}</div>` : ''}
         </div>`;
     },

@@ -47,6 +47,15 @@ export const UI = {
         if(t.closest('#btn-save')) { Store.save(true); return; }
         if(t.closest('#btn-reset')) { Store.reset(); return; }
         if(t.closest('#btn-theme-toggle')) { this.toggleTheme(); return; }
+        const themeBtn = t.closest('[data-theme-set]');
+        if(themeBtn) { if(themeBtn.dataset.themeSet !== Store.state.ui.theme) this.toggleTheme(); return; }
+        const midweekBtn = t.closest('[data-midweek]');
+        if(midweekBtn) { Engine.setMidweek(midweekBtn.dataset.midweek); return; }
+        if(t.closest('[data-backup]')) {
+            Store.saveBackup().then(ok => { if(ok) { this.render(); this.toast('Back-up bewaard 💾'); } });
+            return;
+        }
+        if(t.closest('[data-backup-later]')) { Store.snoozeBackup(); this.render(); return; }
         if(t.closest('#btn-start')) { Store.startGame(document.getElementById("inp-name").value, this.startMode || 'easy'); return; }
         const loadSlot = t.closest('[data-load-slot]');
         if(loadSlot) { Store.switchSlot(parseInt(loadSlot.dataset.loadSlot, 10)); return; }
@@ -392,8 +401,8 @@ export const UI = {
             const talks = [['none', 'Niets zeggen', 'Geen effect'], ['encourage', 'Aanmoedigen', 'Iets meer kracht (veel als je achter staat)'],
                            ['calm', 'Rustig blijven', 'Minder kansen tegen, iets minder aanval'], ['rant', 'Uitbrander', 'Gok: flink beter of juist slechter']];
             const talkBtns = talks.map(([k, l, d]) => `<button type="button" class="ht-talk ${k === 'none' ? 'active' : ''}" data-ht-talk="${k}"><strong>${l}</strong><span>${d}</span></button>`).join('');
-            const outOpts = (info.lineup || []).map(p => `<option value="${p.id}" ${p.id === choice.subOut ? 'selected' : ''}>${p.hurt ? '🚑 ' : ''}${p.pos} · ${UTILS.escapeHtml(p.name)} (${p.ovr})</option>`).join('');
-            const inOpts = (info.bench || []).map(p => `<option value="${p.id}">${p.pos} · ${UTILS.escapeHtml(p.name)} (${p.ovr})</option>`).join('');
+            const outOpts = (info.lineup || []).map(p => `<option value="${p.id}" ${p.id === choice.subOut ? 'selected' : ''}>${p.hurt ? '🚑 ' : ''}${p.pos} · ${UTILS.escapeHtml(p.name)} (${p.ovr}) · ${p.cond}%</option>`).join('');
+            const inOpts = (info.bench || []).map(p => `<option value="${p.id}">${p.pos} · ${UTILS.escapeHtml(p.name)} (${p.ovr}) · ${p.cond}%</option>`).join('');
             const score = `${info.my ?? 0} - ${info.their ?? 0}`;
             const verdictTxt = info.oppStyle ? `${UTILS.escapeHtml(info.oppName)} speelt <strong>${CONFIG.tactics[info.oppStyle].name}</strong>` : '';
             panel.innerHTML = `
@@ -620,7 +629,7 @@ export const UI = {
                     ${UTILS.getPlayerFace(p, 32, { club: Store.state.club.name })}
                     <div><strong>${p.flag || ''} ${p.name}</strong> <span class="pill" style="margin-left:4px">${p.pos}</span></div>
                 </div>
-                <div style="display:flex; align-items:center; gap:10px">${status} ${effHtml}</div>
+                <div style="display:flex; align-items:center; gap:10px">${status} ${Engine.condHtml(p)} ${effHtml}</div>
             </div>`;
         });
 
@@ -649,7 +658,7 @@ export const UI = {
         this.applyTheme(); 
         Store.save(); 
         this.updateThemeBtn(); 
-        if(Store.state.ui.currentTab === 'club') this.render(); // de gebouwen hebben een dag- en avondversie
+        if(['club', 'settings'].includes(Store.state.ui.currentTab)) this.render(); // gebouwen hebben een dag- en avondversie
     },
 
     applyTheme() { 
@@ -763,6 +772,25 @@ export const UI = {
             default: cont.innerHTML = "<p>Pagina niet gevonden</p>";
         }
         Tutorial.decorate(cont, tab);
+
+        // Nieuw scherm = bovenaan beginnen; binnen hetzelfde scherm blijft je plek staan
+        if(this._lastTab !== tab) {
+            cont.scrollTop = 0;
+            const main = document.querySelector('.main-content');
+            if(main) main.scrollTop = 0;
+            this._lastTab = tab;
+        }
+    },
+
+    // Back-upbestand gekozen bij Instellingen
+    importBackupFile(input) {
+        const file = input.files && input.files[0];
+        input.value = '';
+        if(!file) return;
+        file.text().then(code => {
+            if(!Store.state.team || Store.state.team.length === 0) return Store.importSave(code); // leeg slot: niets te overschrijven
+            this.confirm("Back-up terugzetten?", `<strong>${UTILS.escapeHtml(file.name)}</strong> vervangt je huidige spel in dit slot. Doorgaan?`, () => Store.importSave(code), { yesLabel: "Terugzetten" });
+        }).catch(() => this.toast("❌ Dit bestand kan niet worden gelezen."));
     },
 
     renderNav() {
@@ -862,6 +890,6 @@ export const UI = {
         if(Store.state.competitions[Store.state.club.division]) {
             max = (Store.state.competitions[Store.state.club.division].length-1)*2;
         }
-        if(elMatch) elMatch.innerText = `${Store.state.game.day} / ${max}`;
+        if(elMatch) elMatch.innerHTML = `<span class="wk">wk </span>${Store.state.game.day} / ${max}`;
     }
 };
