@@ -682,9 +682,9 @@ export const Views = {
                     <div>
                         <div class="club-row"><span class="muted">Van:</span> ${clubBadge} <strong>${o.club}</strong></div>
                         <div style="margin-top:4px"><span class="muted">Op:</span> <strong>${o.playerName}</strong></div>
-                        <div style="margin-top:4px"><span class="muted">Bod:</span> <span style="color:#22c55e; font-weight:bold">${UTILS.fmtMoney(o.amount)}</span></div>
+                        <div style="margin-top:4px"><span class="muted">Bod:</span> <span style="color:#22c55e; font-weight:bold">${UTILS.fmtMoney(o.amount)}</span>${(pl => pl ? ` <span class="muted" style="font-size:12px">(waarde ${UTILS.fmtShort(pl.value)})</span>` : '')(Store.state.team.find(x => x.id === o.playerId))}</div>
                     </div>
-                    <div style="display:flex; gap:5px;"><button class="primary btn-acc" data-id="${o.id}">✅</button><button class="danger btn-rej" data-id="${o.id}">❌</button></div>
+                    <div style="display:flex; gap:5px;"><button class="primary btn-acc" data-id="${o.id}">Bekijk</button><button class="danger btn-rej" data-id="${o.id}" >Afwijzen</button></div>
                 </div>`; 
             });
             offersHtml += `</div>`;
@@ -710,30 +710,37 @@ export const Views = {
             <p class="muted" style="font-size:12px">Zonder scout in een regio zie je alleen een schatting van ${CONFIG.scoutRangeWidth} punten breed. Losse speler scouten: ${UTILS.fmtMoney(Engine.singleScoutCost())} (🔎).</p>
             <div class="scout-list">${regionRows}</div></details>`;
 
-        let marketHtml = `${scoutHtml}<h3>🛒 Spelers Kopen</h3><div class="card"><table><thead><tr><th>Pos</th><th>Naam</th><th>OVR</th><th>Van</th><th>Waarde Indicatie</th><th>Actie</th></tr></thead><tbody>`;
-        Store.state.market.forEach(p=>{
-            const known = Engine.isScouted(p);
-            let c = known && p.ovr>=70 ? "color:#22c55e" : "";
-            let min = Math.round(p.value * 0.9), max = Math.round(p.value * 1.3);
-            if(!known) { const [lo, hi] = Engine.ratingRange(p); min = Math.round(lo * lo * 25 * 0.9); max = Math.round(hi * hi * 25 * 1.3); }
-            const face = UTILS.getPlayerFace(p, 38, { club: p.fromClub || 'Vrije speler' });
-            const potentialTag = (known && p.potential && p.potential >= p.ovr + 10) ? ` <span title="Groot potentieel" style="font-size:11px">🌟</span>` : "";
-            marketHtml+=`<tr>
-                <td><span class="pill ${p.pos === 'K' ? 'pill-gk' : ''}">${p.pos}</span></td>
-                <td>
-                    <div class="club-row">
-                        ${face}
-                        <div><strong>${p.flag || ''} ${p.name}</strong>${potentialTag}${p.bargain ? ' <span class="bargain-tag">🔥 Koopje</span>' : ''}<br><span class="muted">${p.age} jr${Engine.canLoanIn(p) ? ' · huurbaar' : ''}</span></div>
-                    </div>
-                </td>
-                <td style="${c};font-weight:bold">${known ? p.ovr : `<span class="ovr-range" title="Schatting: niet gescout">${Engine.ovrLabel(p)}</span>`}</td>
-                <td class="muted" style="font-size:12px">${p.fromClub || '-'}</td>
-                <td class="money">${UTILS.fmtMoney(min)} - ${UTILS.fmtMoney(max)}</td>
-                <td><div style="display:flex; gap:4px"><button class="primary btn-bid" data-id="${p.id}">Bied</button>${Engine.canLoanIn(p) ? `<button class="secondary" title="Huren tot einde seizoen (${UTILS.fmtMoney(Engine.loanFee(p))})" onclick="Engine.loanIn('${p.id}')">Huur</button>` : ''}${known ? '' : `<button class="secondary" title="Scout deze speler (${UTILS.fmtMoney(Engine.singleScoutCost())})" onclick="Engine.scoutPlayer('${p.id}')">🔎</button>`}</div></td>
-            </tr>`;
+        // --- SPELERS KOPEN: filters + lijst die op een telefoon past ---
+        const F = { pos: 'ALL', sort: 'ovr', can: false, ...(Store.state.ui.marketFilter || {}) };
+        const inXI = new Map(Engine.getLineupPlayers().map(p => [p.id, p]));
+        const worst = g => Math.min(...[...inXI.values()].filter(p => Engine.getPosGroup(p.pos) === g).map(p => p.ovr), 99);
+        const rows = Store.state.market.map(p => {
+            const known = Engine.isScouted(p), [lo, hi] = Engine.valueRange(p), refusal = Engine.ambitionRefusal(p);
+            return { p, known, lo, hi, refusal, est: known ? p.ovr : Engine.ratingRange(p)[0] + 5, gain: known ? p.ovr - worst(Engine.getPosGroup(p.pos)) : 0 };
         });
-        marketHtml+=`</tbody></table></div>`;
-        
+        const list = rows.filter(r => (F.pos === 'ALL' || Engine.getPosGroup(r.p.pos) === F.pos) && (!F.can || (!r.refusal && r.lo <= Store.state.club.budget)))
+            .sort((a, b) => F.sort === 'price' ? a.lo - b.lo : F.sort === 'age' ? a.p.age - b.p.age : b.est - a.est);
+        const chip = (k, v, label) => `<button type="button" class="chip ${F[k] === v ? 'active' : ''}" data-market-filter="${k}:${v}" aria-pressed="${F[k] === v}">${label}</button>`;
+        const filterHtml = `<div class="mk-filters">
+            <div class="chips">${chip('pos', 'ALL', 'Alle')}${chip('pos', 'GK', 'Keeper')}${chip('pos', 'DEF', 'Verdediging')}${chip('pos', 'MID', 'Midden')}${chip('pos', 'ATT', 'Aanval')}</div>
+            <div class="mk-sort"><label>Sorteer <select onchange="Engine.setMarketFilter('sort', this.value)"><option value="ovr" ${F.sort === 'ovr' ? 'selected' : ''}>Rating</option><option value="price" ${F.sort === 'price' ? 'selected' : ''}>Prijs</option><option value="age" ${F.sort === 'age' ? 'selected' : ''}>Leeftijd</option></select></label>
+            <label><input type="checkbox" ${F.can ? 'checked' : ''} onchange="Engine.setMarketFilter('can', this.checked)"> Alleen haalbaar</label></div></div>`;
+        const rowHtml = list.map(({ p, known, lo, hi, refusal, gain }) => {
+            const wait = Engine.talksBlocked(p), room = known ? Engine.growthLevel(p) : 0;
+            const tags = [p.bargain ? '<span class="bargain-tag">🔥 Koopje</span>' : '', gain >= 2 && !refusal ? `<span class="mk-tag mk-up">+${gain} op je basis</span>` : '',
+                room === 3 ? '<span class="mk-tag">🌟 Talent</span>' : '', refusal ? `<span class="mk-tag mk-no">Wil niet naar Divisie ${Store.state.club.division}</span>` : '', wait ? `<span class="mk-tag mk-no">Praat over ${wait} rondes weer</span>` : ''].filter(Boolean).join('');
+            const price = known ? UTILS.fmtShort(lo) : `${UTILS.fmtShort(lo)} - ${UTILS.fmtShort(hi)}`;
+            return `<div class="mk-row ${refusal ? 'mk-off' : ''}">
+                <div class="mk-face">${UTILS.getPlayerFace(p, 40, { club: p.fromClub || 'Vrije speler' })}</div>
+                <div class="mk-main"><strong>${p.flag || ''} ${UTILS.escapeHtml(p.name)}</strong><span class="muted">${p.pos} · ${p.age} jr · ${UTILS.escapeHtml(p.fromClub || '-')}</span></div>
+                <div class="mk-ovr">${known ? p.ovr : `<span class="ovr-range" title="Schatting: niet gescout">${Engine.ovrLabel(p)}</span>`}</div>
+                ${tags ? `<div class="mk-tags">${tags}</div>` : ''}
+                <div class="mk-foot"><div class="mk-price"><span class="muted">Vraagprijs</span><strong class="${lo > Store.state.club.budget ? 'mk-high' : ''}">${price}</strong></div>
+                <div class="mk-actions">${known ? '' : `<button class="secondary" title="Scout deze speler (${UTILS.fmtMoney(Engine.singleScoutCost())})" aria-label="Scout ${UTILS.escapeHtml(p.name)}" onclick="Engine.scoutPlayer('${p.id}')">🔎</button>`}${Engine.canLoanIn(p) && !refusal ? `<button class="secondary" title="Huren tot einde seizoen (${UTILS.fmtMoney(Engine.loanFee(p))})" onclick="Engine.loanIn('${p.id}')">Huur</button>` : ''}<button class="primary btn-bid" data-id="${p.id}" ${refusal || wait ? 'disabled' : ''}>Bied</button></div></div>
+            </div>`;
+        }).join('');
+        const marketHtml = `${scoutHtml}<h3>🛒 Spelers kopen <span class="muted" style="font-weight:500">(${list.length})</span></h3>${filterHtml}<div class="card mk-list">${rowHtml || '<p class="muted" style="text-align:center; padding:16px">Niemand voldoet aan je filters. Elke speelronde komen er nieuwe spelers bij.</p>'}</div>`;
+
         // --- HUREN & VERHUREN ---
         const loansIn = Store.state.team.filter(p => p.loan);
         const canOut = Store.state.team.filter(p => Engine.canLoanOut(p));

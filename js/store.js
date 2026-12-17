@@ -192,6 +192,14 @@ export const Store = {
                 Engine.ensureCareer();
                 if(hasComps && this.state.team && this.state.team.length > 0) Engine.assignRival();
 
+                // 8b. Nieuwe transferprijzen (3.27): alle waardes opnieuw; oude biedingen kloppen niet meer
+                if(this.state.team && this.state.team.length > 0 && this.state.priceVersion !== 2) {
+                    Engine.refreshValues(true);
+                    this.state.incomingOffers = [];
+                    this.state.priceVersion = 2;
+                    this.pricesChanged = true;
+                }
+
                 // 4b. Opstelling: genereer automatisch als die nog niet bestaat
                 if(this.state.team && this.state.team.length > 0 && !this.state.lineup) {
                     Engine.autoPickLineup();
@@ -238,6 +246,7 @@ export const Store = {
         this.state.youthAcademy = [];
         this.state.training = { selected: [], done: false };
         this.state.backup = null;
+        this.state.priceVersion = 2;
         this.state.club.midweek = 'strong'; this.state.club.autoLineup = false;
         this.state.news = [];
         this.state.history = [];

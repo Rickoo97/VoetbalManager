@@ -542,6 +542,30 @@ tr.my-club { font-weight: bold; background: var(--accent-soft) !important; outli
 .facility-body .impact-row { flex-wrap: wrap; row-gap: 0; }        /* lange bedragen naar een tweede regel */
 .facility-body .impact-row > div { margin-left: auto; }
 
+/* Transfermarkt: filters en spelersrijen */
+.mk-filters { display: grid; gap: 10px; margin: 10px 0 12px; }
+.mk-filters .chips { gap: 5px; } .mk-filters .chip { padding-inline: 9px; font-size: 13px; }
+.mk-sort { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 13px; }
+.mk-sort label { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; }
+.mk-sort select { min-height: 40px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main); font: inherit; }
+.mk-sort input { width: 20px; height: 20px; accent-color: var(--accent); }
+.mk-list { padding: 4px 16px; }
+.mk-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--border); }
+.mk-row:last-child { border-bottom: none; }
+.mk-main { display: flex; flex-direction: column; min-width: 0; } .mk-main strong { overflow-wrap: anywhere; } .mk-main span { font-size: 12px; }
+.mk-ovr { font-family: var(--font-display); font-weight: 700; font-size: 24px; text-align: right; } .mk-ovr .ovr-range { font-size: 18px; }
+.mk-tags { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.mk-tag { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: var(--bg-body); }
+.mk-up { background: rgba(34,197,94,0.18); } .mk-no { color: var(--text-muted); }
+.mk-foot { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.mk-price { display: flex; flex-direction: column; font-size: 11px; } .mk-price strong { font-family: var(--font-display); font-size: 19px; font-variant-numeric: tabular-nums; } .mk-price .mk-high { color: var(--danger); }
+.mk-actions { display: flex; gap: 6px; justify-content: flex-end; } .mk-actions button { min-height: 44px; min-width: 44px; padding: 8px 14px; }
+.mk-actions button:disabled { opacity: 0.4; cursor: default; }
+.mk-off .mk-face, .mk-off .mk-main, .mk-off .mk-ovr { opacity: 0.55; }
+@media (min-width: 900px) {
+  .mk-row { grid-template-columns: 40px minmax(0, 1fr) 70px 190px 210px; } .mk-ovr { grid-column: 3; } .mk-foot { display: contents; } .mk-price { grid-column: 4; grid-row: 1; } .mk-actions { grid-column: 5; grid-row: 1; }
+}
+
 /* Conditie (js/condition.js): balkje + percentage */
 .cond { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; vertical-align: middle; --cond: #22c55e; }
 .cond-mid { --cond: #f59e0b; } .cond-low { --cond: #ef4444; }

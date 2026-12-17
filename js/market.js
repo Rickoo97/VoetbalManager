@@ -100,7 +100,7 @@ export const MarketMethods = {
             const sellers = clubs.filter(c => c.team.id !== buyer.id && c.div >= buyerC.div && c.div <= buyerC.div + 1 && c.team.squad.length > 13);
             if(!sellers.length) continue;
             const sellerC = UTILS.choice(sellers);
-            const cands = sellerC.team.squad.filter(p => p.ovr >= buyer.strength - 4);
+            const cands = sellerC.team.squad.filter(p => p.ovr >= buyer.strength - 4 && p.value <= CONFIG.transfers.maxFee[buyerC.div]);
             const pl = cands.length ? UTILS.choice(cands) : null;
             if(!pl) continue;
             if(open) {
@@ -139,12 +139,17 @@ export const MarketMethods = {
         if(!p) return this.acceptOffer(offerId);
         const reduced = Math.round(offer.amount * 0.9 / 1000) * 1000;
         const young = p.age <= 24;
+        const pct = Math.round(offer.amount / Math.max(1, p.value) * 100);
+        const verdict = pct >= 108 ? '<span style="color:#22c55e">ruim boven zijn waarde</span>' : pct >= 95 ? 'rond zijn waarde' : '<span style="color:#f59e0b">onder zijn waarde</span>';
+        const why = [(p.contractYears ?? 2) <= 1 ? 'zijn contract loopt af' : '', offer.listed ? 'hij staat te koop' : ''].filter(Boolean).join(' en ');
         UI.modalQueue.push({
             title: `🤝 ${esc(p.name)} verkopen aan ${esc(offer.club)}?`,
-            html: `Bod: <strong>${UTILS.fmtMoney(offer.amount)}</strong><br><br>
-                Of vraag een <strong>doorverkooppercentage van 20%</strong>: je krijgt nu ${UTILS.fmtMoney(reduced)} (−10%), maar 20% van een volgende transfer van ${esc(p.name)}.${young ? '<br><span class="muted" style="font-size:12px">💡 Hij is jong: de kans dat hij later duur wordt doorverkocht is groter.</span>' : ''}`,
+            html: `Bod: <strong>${UTILS.fmtMoney(offer.amount)}</strong> · ${verdict}<br>
+                <small class="muted">Marktwaarde ${UTILS.fmtMoney(p.value)}${pct < 95 && why ? ` (${why}, dat drukt de prijs)` : ''}</small><br><br>
+                Of vraag een <strong>doorverkooppercentage van 20%</strong>: je krijgt nu ${UTILS.fmtMoney(reduced)} (−10%), maar 20% van een volgende transfer van ${esc(p.name)}.${young ? '<br><span class="muted" style="font-size:12px">💡 Hij is jong: de kans dat hij later duur wordt doorverkocht is groter.</span>' : ''}${offer.haggled ? '' : '<br><br><span class="muted" style="font-size:12px">Meer vragen kan één keer. Meestal lukt het of blijft het bod staan, soms haakt de club af.</span>'}`,
             buttons: [
                 { label: 'Annuleren', class: 'secondary' },
+                ...(offer.haggled ? [] : [{ label: 'Vraag meer', class: 'secondary', onClick: () => this.askMore(offerId) }]),
                 { label: '20% doorverkoop', class: 'secondary', onClick: () => {
                     offer.amount = reduced;
                     this.ensureMarketState().sellOn.push({ playerId: p.id, name: p.name, pct: 20, club: offer.club, season: Store.state.game.season });
@@ -174,6 +179,8 @@ export const MarketMethods = {
         if(!p || !this.canLoanIn(p)) return;
         if(!this.isTransferWindowOpen()) return UI.alert('⏳ Window gesloten', 'Huren kan alleen tijdens een transferwindow.');
         if(Store.state.club.budget < 0) return UI.alert('⛔ Transferverbod', 'Met schulden mag je ook niet huren.');
+        const refusal = this.ambitionRefusal(p);
+        if(refusal) return UI.alert('⛔ Speler weigert', refusal);
         const loans = Store.state.team.filter(x => x.loan).length;
         if(loans >= 3) return UI.toast('Je mag maximaal 3 huurlingen hebben');
         const fee = this.loanFee(p);
@@ -270,9 +277,12 @@ export const MarketMethods = {
         const p = cands[0];
         s.starUnrest = { season: s.game.season, day };
         p.unrestSeason = s.game.season;
-        const higher = this._allAIClubs().filter(c => c.div < s.club.division || (s.club.division === 1 && c.div === 1));
-        const suitor = (higher.length ? UTILS.choice(higher) : UTILS.choice(this._allAIClubs())).team;
         const amount = Math.round(p.value * 1.25 / 1000) * 1000;
+        // Liefst een club uit een hogere divisie die hem kan gebruiken en betalen
+        const clubs = this.interestedClubs(p, amount);
+        const higher = clubs.filter(c => c.div < s.club.division || c.div === 1);
+        if(!clubs.length) return;
+        const suitor = UTILS.choice(higher.length ? higher : clubs).team;
         UI.modalQueue.push({
             title: `😤 ${esc(p.name)} wil weg`,
             html: `${UTILS.getPlayerFace(p, 56, { club: s.club.name })}<br>Je sterspeler (OVR ${p.ovr}) vindt dat hij te goed is voor deze club. <strong>${esc(suitor.name)}</strong> biedt <strong>${UTILS.fmtMoney(amount)}</strong>.<br><br>

@@ -1,4 +1,4 @@
-# ⚽ Online Voetbal Manager — v3.26
+# ⚽ Online Voetbal Manager — v3.27
 
 Een snelle, moderne voetbalmanagement-sim die volledig in de browser draait.
 Geen installatie, geen back-end: je speelt meteen, ook offline en op je telefoon als app.
@@ -48,7 +48,9 @@ Geen installatie, geen back-end: je speelt meteen, ook offline en op je telefoon
 * **Derby's** tegen je vaste rivaal.
 
 ### 💸 Transfers & economie
-* **Transfermarkt:** het biedscherm toont marktwaarde, vraagprijs en het salaris na aankoop.
+* **Echte marktwaarde:** rating, leeftijd en groeiruimte bepalen de prijs. Een talent is duur, een dertiger een koopje.
+* **Onderhandelen:** de vraagprijs is een eerste prijs. Afdingen kan, maar wie te laag biedt, krijgt de deur dicht. Bij een bod op je eigen speler kun je één keer meer vragen.
+* **Passende clubs:** alleen clubs die je speler kunnen gebruiken én betalen, bieden. Een aflopend contract drukt de prijs.
 * **Verkopen:** zet spelers op de transferlijst of accepteer biedingen van AI-clubs.
 * **Inkomsten:** sponsors, tickets (dubbel bij een derby), prijzengeld en bekerpremies.
 * **Uitgaven:** salarissen (de grootste post), onderhoud van faciliteiten en onverwachte kosten.
@@ -111,6 +113,7 @@ Open daarna `http://localhost:8000`.
 | `js/market.js` | Levende transfermarkt: AI-transfers, geruchten, deadline day, huren/verhuren, doorverkoop, ster wil weg |
 | `js/europe.js` | Europa Cup: plaatsing, groepsfase en knock-out |
 | `js/condition.js` | Conditie: vermoeidheid, herstel en rouleren bij beker en Europa |
+| `js/pricing.js` | Transferprijzen, onderhandelen en welke clubs op je spelers bieden |
 | `js/clubhistory.js` | Clubhistorie, records, legendes en het spelersprofiel met potentieel |
 | `js/tutorial.js` | Checklist en tips voor nieuwe managers |
 | `js/matchview.js` | Wedstrijdweergave: veld, tribunes, momentum, statistieken en goal-animatie |
@@ -119,7 +122,7 @@ Open daarna `http://localhost:8000`.
 | `js/icons.js` | Iconenset (Tabler Icons, MIT) die emoji in de interface vervangt |
 | `fonts/` | Inter en Barlow Condensed (SIL Open Font License), lokaal voor offline gebruik |
 
-**Balans aanpassen?** De belangrijkste knoppen staan in `js/config.js`: `economy` (salarissen en rente), `sponsorSlots`, `boards`, `cupPrizes`, `difficulties`, `condition` en `eventChance`.
+**Balans aanpassen?** De belangrijkste knoppen staan in `js/config.js`: `economy` (salarissen en rente), `sponsorSlots`, `boards`, `cupPrizes`, `difficulties`, `condition`, `transfers` en `eventChance`.
 
 **Nieuw JavaScript-bestand of lettertype?** Voeg het ook toe aan de lijst in `sw.js`, anders werkt het niet offline.
 

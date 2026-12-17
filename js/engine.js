@@ -4,6 +4,7 @@ import { Store } from './store.js';
 import { UI } from './ui.js';
 import { CareerMethods } from './career.js';
 import { ConditionMethods } from './condition.js';
+import { PricingMethods } from './pricing.js';
 import { SponsorMethods } from './sponsorship.js';
 import { Cards } from './cards.js';
 import { ScoutingMethods } from './scouting.js';
@@ -47,7 +48,7 @@ export const Engine = {
     // Herbereken OVR, waarde en salaris op basis van de sub-stats
     recalcPlayer(p) {
         p.ovr = Math.round((p.att + p.def + p.spd) / 3);
-        p.value = Math.round(p.ovr * p.ovr * 25);
+        p.value = this.playerValue(p);
         p.wage = this.calcWage(p);
     },
 
@@ -262,8 +263,8 @@ createPlayer(posOverride, ageOverride) {
         const delta = this.growthDelta(p);
         if(delta !== 0) {
             p.ovr = Math.max(20, Math.min(94, p.ovr + delta));
-            p.value = Math.round(p.ovr * p.ovr * 25);
         }
+        p.value = this.playerValue(p); // ook zonder groei: hij is een jaar ouder
         return delta;
     },
 
@@ -619,10 +620,10 @@ createPlayer(posOverride, ageOverride) {
             name: `${UTILS.choice(nationData.first)} ${UTILS.choice(nationData.last)}`,
             nat: code,
             flag: nationData.flag,
-            age, pos, ovr,
-            value: Math.round(ovr * ovr * 25)
+            age, pos, ovr
         };
         this.assignPotential(p);
+        p.value = this.playerValue(p);
         return p;
     },
 
@@ -720,9 +721,9 @@ createPlayer(posOverride, ageOverride) {
             potential: entry.potential
         };
         p.ovr = Math.round((p.att + p.def + p.spd) / 3);
-        p.value = Math.round(p.ovr * p.ovr * 25);
-        p.wage = this.calcWage(p);
         if(p.potential === undefined) this.assignPotential(p);
+        p.value = this.playerValue(p);
+        p.wage = this.calcWage(p);
         return p;
     },
 
@@ -748,7 +749,9 @@ createPlayer(posOverride, ageOverride) {
         const entries = [];
         let guard = 0;
         while(entries.length < count && guard++ < 200) {
-            const d = UTILS.rand(1, 5);
+            // Driekwart van de markt komt uit je eigen divisie en die erboven en eronder
+            const my = Store.state.club.division || 5;
+            const d = Math.random() < 0.75 ? UTILS.rand(Math.max(1, my - 1), Math.min(5, my + 1)) : UTILS.rand(1, 5);
             const teams = Store.state.competitions[d];
             if(!teams) continue;
             const team = UTILS.choice(teams);
@@ -939,127 +942,15 @@ createPlayer(posOverride, ageOverride) {
         UI.alert("🎓 Eigen kweek!", Cards.revealHtml(p, `<strong>${p.name}</strong> tekent zijn eerste profcontract!`, `Scoutingoordeel: ${this.scoutGradeLabel ? this.scoutGradeLabel(p.scoutGrade) : '-'}`));
     },
 
-    // Vaste vraagprijs per speler per seizoen (niet herrolbaar door opnieuw te bieden)
-    getRequiredBid(p) {
-        const seed = UTILS.hashString(p.id + "s" + Store.state.game.season);
-        let greedFactor = 0.95 + (seed % 31) / 100; // 0.95 - 1.25
-        if(p.age < 23) greedFactor += 0.1; // Jong talent is duurder
-        if(p.age > 32) greedFactor -= 0.1; // Oude rot is goedkoper
-        if(p.bargain) greedFactor *= 0.85;  // deadline day-koopje
-        return Math.round(p.value * greedFactor);
-    },
-
-placeBid(id) {
-        const p = Store.state.market.find(x=>x.id===id); if(!p) return;
-        if(Store.state.club.budget < 0) {
-            return UI.alert("⛔ Transferverbod", "Je club staat in de rode cijfers. Zolang je schulden hebt, mag je geen spelers kopen.");
-        }
-        const myDiv = Store.state.club.division; // Jouw divisie (bijv. 5)
-
-        // --- AMBITIE & REALISME CHECK ---
-        
-        // Stap A: Bepaal welk niveau de speler heeft (in welke divisie hoort hij thuis?)
-        let playerLevelDiv = 5; 
-        if(p.ovr >= 78) playerLevelDiv = 1;      // Eredivisie ster
-        else if(p.ovr >= 72) playerLevelDiv = 2; // KKD / Onderkant Eredivisie
-        else if(p.ovr >= 65) playerLevelDiv = 3; // Divisie 3 topper
-        else if(p.ovr >= 55) playerLevelDiv = 4; // Divisie 4
-        
-        // Stap B: Bereken het verschil (Gap)
-        const gap = myDiv - playerLevelDiv; 
-
-        // Stap C: De Leeftijdsfactor
-        // Jongeren (t/m 23) zijn arrogant/ambitieus. Ouderen (30+) zijn chill.
-        let refusalReason = null;
-
-        if (gap > 0) { // Jij speelt lager dan het niveau van de speler
-            if (p.age <= 23) {
-                // JONGE TALENTEN: Accepteren maximaal 1 divisie lager, anders weigeren ze.
-                if(gap > 1) refusalReason = `"Ik ben ${p.age} en heb veel talent${this.isScouted(p) ? ` (${p.ovr})` : ""}. Ik ga mijn carrière niet vergooien in Divisie ${myDiv}!"`;
-            } 
-            else if (p.age >= 30) {
-                // OUDEREN: Accepteren bijna alles, zolang je betaalt.
-            } 
-            else {
-                // PRIME LEEFTIJD (24-29): Accepteren maximaal 2 divisies lager.
-                if(gap > 2) refusalReason = `"Ik ben in de kracht van mijn leven. Divisie ${myDiv} is echt een stap te ver terug."`;
-            }
-        }
-
-        // Als de speler weigert, stop de functie en toon bericht
-        if (refusalReason) {
-            UI.alert("⛔ Speler weigert", refusalReason);
-            return;
-        }
-
-        // --- BIEDEN VIA MODAL ---
-        const isOpen = this.isTransferWindowOpen();
-        const fromClub = p.fromClub ? ` van <strong>${p.fromClub}</strong>` : "";
-        // Vraagprijs direct tonen en als standaardbod invullen (bieden onder de vraagprijs wordt geweigerd)
-        const asking = Math.ceil(this.getRequiredBid(p) / 1000) * 1000;
-        let info;
-        if(this.isScouted(p)) {
-            info = `Marktwaarde: <strong>${UTILS.fmtMoney(p.value)}</strong> • Vraagprijs: <strong>${UTILS.fmtMoney(asking)}</strong><br>
-            <small class="muted">Salaris na aankoop: ±${UTILS.fmtMoney(this.calcWage(p))}/wk</small><br><br>Doe een bod op <strong>${p.name}</strong>${fromClub} (${p.age} jr, OVR ${p.ovr}):`;
-        } else {
-            const [lo, hi] = this.ratingRange(p);
-            info = `Vraagprijs: <strong>${UTILS.fmtMoney(asking)}</strong><br>
-            <small class="muted">⚠️ Niet gescout: je scouts schatten hem op <strong>${lo}-${hi}</strong>. Salaris na aankoop: ${UTILS.fmtMoney(this.calcWage({ ovr: lo }))} - ${UTILS.fmtMoney(this.calcWage({ ovr: hi }))}/wk</small><br><br>Doe een bod op <strong>${p.name}</strong>${fromClub} (${p.age} jr, OVR ±${lo}-${hi}):`;
-        }
-        if(!isOpen) info += `<br><br><span style="color:#fbbf24">⏳ De transfermarkt is gesloten. Bij een akkoord sluit hij pas aan bij ${this.nextWindowLabel()}.</span>`;
-
-        UI.prompt(`💸 Bod op ${p.name}`, info, asking, (val) => {
-            const bid = parseInt(val);
-            if(isNaN(bid) || bid <= 0) return UI.toast("Ongeldig bedrag");
-            if(Store.state.club.budget < bid) return UI.toast("Onvoldoende budget!");
-            
-            // Vaste vraagprijs: opnieuw bieden verandert de eis niet
-            const required = this.getRequiredBid(p);
-
-            if(bid >= required) {
-                if(Store.state.team.length >= 30 && isOpen) return UI.toast("Selectie is vol!");
-                
-                // Succes bericht aanpassen op basis van leeftijd
-                let welcomeMsg = "";
-                if(p.age > 30 && gap > 0) welcomeMsg = `👴 "Ik kom graag mijn ervaring delen in Divisie ${myDiv}."`;
-                else if(p.age < 23) welcomeMsg = `👶 "Bedankt voor de kans, ik ga vlammen!"`;
-                else welcomeMsg = `🤝 "De deal is rond."`;
-
-                Store.state.club.budget -= bid;
-                const hydrated = this.hydrateAIPlayer(p);
-                hydrated.contractYears = Math.max(2, hydrated.contractYears || 2); // Nieuwe aankoop tekent minimaal 2 seizoenen
-
-                // Haal hem weg bij zijn (AI-)club en van de markt
-                const found = this.findAIPlayer(p.id);
-                if(found) { found.team.squad.splice(found.index, 1); this.recalcTeamStrength(found.team); }
-                Store.state.market = Store.state.market.filter(x=>x.id !== id);
-
-                if(isOpen) {
-                    Store.state.team.push(hydrated);
-                    this.validateLineup();
-                    Store.save(); UI.render(); 
-                    UI.alert("✅ Bod geaccepteerd!", Cards.revealHtml(hydrated, `<strong>${p.name}</strong> is speler van ${Store.state.club.name}!`, `${welcomeMsg}${this._scoutRevealNote ? this._scoutRevealNote(p, hydrated) : ''}`));
-                } else {
-                    if(!Store.state.pendingSignings) Store.state.pendingSignings = [];
-                    Store.state.pendingSignings.push({ player: hydrated, from: p.fromClub || "een andere club", fee: bid });
-                    Store.save(); UI.render();
-                    UI.alert("🤝 Deal afgesproken!", `${welcomeMsg}<br><br><strong>${p.name}</strong> sluit zich aan bij ${Store.state.club.name} zodra ${this.nextWindowLabel()} begint.`);
-                }
-            } else { 
-                UI.alert("❌ Bod geweigerd", `De club (en zaakwaarnemer) willen minstens <strong>${UTILS.fmtMoney(required)}</strong>.`); 
-            }
-        });
-    },
-    
     extendContract(id) {
         const p = Store.state.team.find(x => x.id === id);
         if(!p) return;
         if(p.loan) return UI.toast("Een huurling gaat aan het einde van het seizoen terug.");
         if(this.hasPendingSale(id)) return UI.toast("Deze speler is al verkocht en wacht op de transferwindow.");
 
-        // Tekengeld = 15% van marktwaarde, contract +2 seizoenen, salaris +15%
-        const cost = Math.round(p.value * 0.15);
+        // Tekengeld = 5 weken van het nieuwe salaris, contract +2 seizoenen, salaris +15%
         const newWage = Math.round(p.wage * 1.15);
+        const cost = Math.round(newWage * CONFIG.transfers.signingWeeks / 100) * 100;
         
         UI.confirm(
             `✍️ Contract verlengen`,
@@ -1103,6 +994,8 @@ placeBid(id) {
         if((Store.state.team.find(x => x.id === id) || {}).loan) return UI.toast("Een huurling kun je niet verkopen.");
         if(this.hasPendingSale(id)) return UI.toast("Deze speler is al verkocht en wacht op de transferwindow.");
         const idx = Store.state.transferList.indexOf(id);
+        const own = Store.state.team.find(x => x.id === id), todo = own && idx < 0 ? this.appsUntilSale(own) : 0;
+        if(todo) return UI.alert("🎓 Nog onbekend", `${UTILS.escapeHtml(own.name)} komt uit je eigen jeugd en heeft zich nog niet laten zien. Clubs bieden pas na <strong>${CONFIG.transfers.saleApps} duels</strong> in je eerste elftal: nog ${todo} te gaan.<br><br>Verhuren kan wel.`);
         if(idx > -1) { Store.state.transferList.splice(idx, 1); UI.toast("Van transferlijst."); } 
         else { Store.state.transferList.push(id); UI.toast("Op transferlijst."); }
         Store.save(); UI.render();
@@ -1626,6 +1519,7 @@ processMatchday(opts = {}) {
             if(p.injuredWeeks > 0) p.injuredWeeks--;
             if(p.suspended > 0) p.suspended--;
         });
+        this.refreshValues();  // waarde beweegt mee met groei en speelminuten
         this.recoverSquad(); // conditie: een deel van de vermoeidheid verdwijnt
 
         // 10. Afronding & Training Reset
@@ -2083,22 +1977,19 @@ simulateTransfers() {
         // geaccepteerd bod 'pending' tot de window opengaat (zie processPendingDeals/acceptOffer).
         const windowOpen = this.isTransferWindowOpen();
         const chanceMultiplier = windowOpen ? 1 : 0.4;
+        const teams = Store.state.competitions[Store.state.club.division] || [];
+        const level = teams.length ? teams.reduce((q, t) => q + t.strength, 0) / teams.length : 60;
 
         Store.state.team.forEach(p => {
             if(this.hasPendingSale(p.id) || p.loan) return; // al verkocht of huurling
-            let chance = (Store.state.transferList.includes(p.id) ? 0.25 : (p.ovr > 75 ? 0.02 : 0)) * chanceMultiplier;
-            if(Math.random() < chance) {
-                const existing = Store.state.incomingOffers.find(o => o.playerId === p.id);
-                if(existing) return;
-                let allAIClubs = [];
-                for(let d=1; d<=5; d++) if(Store.state.competitions[d]) allAIClubs.push(...Store.state.competitions[d].filter(c => c.id !== Store.state.club.id));
-                if(allAIClubs.length === 0) return; 
-                const buyer = UTILS.choice(allAIClubs);
-                const factor = 0.9 + (Math.random() * 0.4);
-                const amount = Math.round(p.value * factor);
-                Store.state.incomingOffers.push({ id: UTILS.rid(), playerId: p.id, playerName: p.name, club: buyer.name, amount: amount });
-                UI.toast(`📩 Bod van ${buyer.name} op ${p.name}!`);
-            }
+            const listed = Store.state.transferList.includes(p.id);
+            // Niet te koop? Dan bieden clubs alleen op spelers die boven jouw divisie uitsteken
+            const chance = (listed ? 0.25 : p.ovr >= level + 5 ? 0.02 : 0) * chanceMultiplier;
+            if(Math.random() >= chance || Store.state.incomingOffers.some(o => o.playerId === p.id)) return;
+            const offer = this.makeOffer(p, listed);
+            if(!offer) return;
+            Store.state.incomingOffers.push(offer);
+            UI.toast(`📩 Bod van ${offer.club} op ${p.name}!`);
         });
     },
 
@@ -2777,6 +2668,8 @@ endSeason() {
         }
         this.validateLineup();
         
+        this.refreshValues(); // iedereen een jaar ouder: nieuwe waardes
+
         // 5. Nieuw schema voor alle (herschikte) divisies
         this.generateAllSchedules();
         this.assignAIStyles(); // nieuwe speelstijlen voor het nieuwe seizoen
@@ -2814,3 +2707,5 @@ Object.assign(Engine, StaffMethods);
 Object.assign(Engine, MarketMethods);
 // Conditie: vermoeidheid, herstel en rouleren (js/condition.js)
 Object.assign(Engine, ConditionMethods);
+// Transferprijzen, onderhandelen en kopers (js/pricing.js)
+Object.assign(Engine, PricingMethods);

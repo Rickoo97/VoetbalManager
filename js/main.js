@@ -14,6 +14,10 @@ document.addEventListener('DOMContentLoaded', () => {
     UI.init();
     startIconObserver(); // emoji in de interface -> iconen (js/icons.js)
     Store.askPersistentStorage();
+    if(Store.pricesChanged) {
+        Store.save();
+        UI.alert('💶 Nieuwe transferprijzen', 'Spelers kosten nu wat ze echt waard zijn: <strong>rating, leeftijd en talent</strong> tellen mee. Ook de waarde van jouw spelers is bijgewerkt.<br><br>Op de markt kun je afdingen, en bij een bod op je eigen speler kun je meer vragen. Oude biedingen zijn vervallen.');
+    }
     // Windows heeft zelf geen vlag-emoji: die laden we pas na de start, zodat het spel er nooit op wacht
     if(/Windows/.test(navigator.userAgent)) {
         const link = document.createElement('link');
