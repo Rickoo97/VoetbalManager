@@ -1,5 +1,5 @@
 export const CONFIG = {
-    version: "3.25.1", 
+    version: "3.26.0", 
     gameTitle: "Online Voetbal Manager",
     startBudget: 150000,
     currency: "€",
@@ -100,6 +100,14 @@ export const CONFIG = {
         ["Telstar", "AZ"], ["FC Volendam", "AZ"], ["Almere City", "Ajax"], ["RKC Waalwijk", "Willem II"],
         ["Helmond Sport", "FC Eindhoven"], ["FC Dordrecht", "Excelsior"]
     ],
+
+    // Conditie: boven 'fit' geen nadeel, onder 'tired' echt moe. load = wat een wedstrijd kost per leeftijd,
+    // recovery = deel van de vermoeidheid dat per speelronde verdwijnt.
+    condition: {
+        fit: 80, tired: 70, penaltyPerPoint: 0.35,
+        load: { young: 14, prime: 16, older: 20, veteran: 24 }, keeperFactor: 0.5,
+        recovery: { base: 0.45, perMedicalLevel: 0.02, physio: 0.10 }
+    },
 
     // Economie
     economy: {

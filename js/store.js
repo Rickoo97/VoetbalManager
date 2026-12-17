@@ -237,6 +237,8 @@ export const Store = {
         this.state.incomingOffers = [];
         this.state.youthAcademy = [];
         this.state.training = { selected: [], done: false };
+        this.state.backup = null;
+        this.state.club.midweek = 'strong'; this.state.club.autoLineup = false;
         this.state.news = [];
         this.state.history = [];
         this.state.clubHistory = {};
@@ -343,6 +345,61 @@ export const Store = {
     // Save als tekst-code (voor overzetten naar een ander apparaat)
     exportSave() {
         return btoa(unescape(encodeURIComponent(JSON.stringify(this.state))));
+    },
+
+    // --- BACK-UP ---
+    // Doorlopend nummer van de speelronde, om te zien hoe lang de laatste back-up geleden is
+    _roundNr() { return (this.state.game.season - 1) * 50 + this.state.game.day; },
+
+    // Safari en alle browsers op iPhone/iPad ruimen opgeslagen data op als je een site een week niet
+    // gebruikt. Een spel op het beginscherm heeft daar geen last van.
+    browserMayForget() {
+        const ua = navigator.userAgent;
+        const apple = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg|Firefox/.test(ua));
+        const installed = navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+        return apple && !installed;
+    },
+
+    // Herinneren: ongeveer eens per seizoen, vaker als de browser het spel kan wissen
+    backupDue() {
+        if(!this.state.team || this.state.team.length === 0) return false;
+        const b = this.state.backup || {};
+        return this._roundNr() - Math.max(b.at || 0, b.snooze || 0) >= (this.browserMayForget() ? 8 : 34);
+    },
+    snoozeBackup() { this.state.backup = { ...(this.state.backup || {}), snooze: this._roundNr() }; this.save(); },
+    lastBackupLabel() {
+        const b = this.state.backup;
+        return b && b.at ? `Laatste back-up: seizoen ${b.season}, ronde ${b.day}.` : 'Je hebt nog geen back-up.';
+    },
+
+    // Bewaar als bestand: op telefoon en tablet via het deelmenu, anders als download.
+    // Geeft true terug als het gelukt is.
+    async saveBackup() {
+        const { season, day } = this.state.game, old = this.state.backup;
+        this.state.backup = { at: this._roundNr(), season, day };
+        const name = `voetbalmanager-${String(this.state.club.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'club'}-s${season}-r${day}.txt`;
+        const file = new File([this.exportSave()], name, { type: 'text/plain' });
+        try {
+            if(window.matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+                await navigator.share({ files: [file] });
+            } else {
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(file); a.download = name;
+                document.body.appendChild(a); a.click(); a.remove();
+                setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+            }
+        } catch(e) { // deelmenu gesloten of geweigerd: dan is er geen back-up
+            this.state.backup = old;
+            return false;
+        }
+        this.save();
+        return true;
+    },
+
+    // Vraag de browser om het spel niet automatisch op te ruimen (Firefox toont hiervoor een vraag: overslaan)
+    askPersistentStorage() {
+        if(/Firefox/i.test(navigator.userAgent)) return;
+        navigator.storage?.persist?.().catch(() => {});
     },
 
     importSave(code) {

@@ -1,5 +1,5 @@
 // Service Worker: maakt de game offline speelbaar en installeerbaar (PWA)
-const CACHE_NAME = 'ovm-cache-v3.25.1';
+const CACHE_NAME = 'ovm-cache-v3.26.0';
 
 const ASSETS = [
   '.',
@@ -25,6 +25,8 @@ const ASSETS = [
   'js/market.js',
   'js/scouting.js',
   'js/buildings.js',
+  'js/condition.js',
+  'fonts/inter-latin-wght-normal.woff2',
   'fonts/barlow-condensed-latin-500-normal.woff2',
   'fonts/barlow-condensed-latin-600-normal.woff2',
   'fonts/barlow-condensed-latin-700-normal.woff2',

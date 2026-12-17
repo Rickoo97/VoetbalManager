@@ -3,6 +3,7 @@ import { UTILS } from './utils.js';
 import { Store } from './store.js';
 import { UI } from './ui.js';
 import { CareerMethods } from './career.js';
+import { ConditionMethods } from './condition.js';
 import { SponsorMethods } from './sponsorship.js';
 import { Cards } from './cards.js';
 import { ScoutingMethods } from './scouting.js';
@@ -348,7 +349,7 @@ createPlayer(posOverride, ageOverride) {
     // Effectieve rating van een speler op een plek in de opstelling.
     // Met `role` (bijv. "VL") telt de precieze positie; zonder alleen de linie.
     effectiveOvr(p, slotGroup, role = null) {
-        const base = p.ovr + (p.form || 0); // vorm: -3 t/m +3
+        const base = p.ovr + (p.form || 0) - this.condPenalty(p); // vorm: -3 t/m +3, min vermoeidheid
         if(role) return Math.round(base * this.roleFit(p.pos, role));
         const pGroup = this.getPosGroup(p.pos);
         if(pGroup === slotGroup) return base;
@@ -417,20 +418,22 @@ createPlayer(posOverride, ageOverride) {
         Store.state.team.forEach(p => {
             if(!lineupIds.has(p.id) && p.form) p.form -= Math.sign(p.form);
         });
+        this.applyMatchLoad(); // wedstrijden kosten conditie
     },
 
     // Kies automatisch de beste 11 voor de huidige formatie, per positie.
     // keepIds: spelers die liever in de ploeg blijven (bijv. bij een formatiewissel).
-    autoPickLineup(keepIds = null) {
+    // spareIds: spelers die liever rust krijgen (bijv. je basis in een bekerweek).
+    autoPickLineup(keepIds = null, spareIds = null) {
         const roles = this.getFormationRoles();
         const slots = [{ key: 'gk', index: 0, role: 'K' }];
         ['def', 'mid', 'att'].forEach(k => roles[k].forEach((role, i) => slots.push({ key: k, index: i, role })));
         const pool = Store.state.team.filter(p => this.isAvailable(p));
-        const keep = new Set(keepIds || []);
+        const keep = new Set(keepIds || []), spare = new Set(spareIds || []);
         // Eigen positie krijgt duidelijk voorrang: een verwante positie kost 3 extra punten,
         // een andere linie 7. Alleen een duidelijk betere speler wint het van een 'echte' VL/VR/SP.
         const penalty = (pos, role) => pos === role ? 0 : this.getPosGroup(pos) === this.getPosGroup(role) ? 3 : 7;
-        const score = (p, slot) => this.effectiveOvr(p, this.getPosGroup(slot.role), slot.role) - penalty(p.pos, slot.role) + (keep.has(p.id) ? 4 : 0);
+        const score = (p, slot) => this.effectiveOvr(p, this.getPosGroup(slot.role), slot.role) - penalty(p.pos, slot.role) + (keep.has(p.id) ? 4 : 0) - (spare.has(p.id) ? 20 : 0);
 
         // 1. Gretig: steeds het beste (speler, plek)-paar
         const assign = new Array(slots.length).fill(null);
@@ -506,6 +509,7 @@ createPlayer(posOverride, ageOverride) {
         const set = (k, i, v) => { if(k === 'gk') l.gk = v; else l[k][i] = v; };
         const a = get(fromKey, fromIdx), b = get(toKey, toIdx);
         set(fromKey, fromIdx, b); set(toKey, toIdx, a);
+        this.manualLineupChange();
         Store.save(); UI.render();
     },
 
@@ -523,6 +527,7 @@ createPlayer(posOverride, ageOverride) {
         // Zet neer (de oude bezetter gaat eruit)
         if(group === "gk") l.gk = playerId;
         else l[group][index] = playerId;
+        this.manualLineupChange();
 
         Store.save();
         UI.render();
@@ -1487,6 +1492,9 @@ processMatchday(opts = {}) {
         // 2. Voorbereiding: opstelling repareren (blessures/schorsingen/verkopen)
         //    en teamsterkte berekenen op basis van de opgestelde 11
         Store.state.results = []; 
+        // Assistent: training en opstelling overnemen als je dat hebt aangezet
+        if(Store.state.training && Store.state.training.auto && !Store.state.training.done) this.runAutoTraining();
+        if(Store.state.club.autoLineup) this.autoPickLineup();
         this.validateLineup();
         const me = Store.state.competitions[Store.state.club.division].find(c => c.id === Store.state.club.id);
         if(me) me.strength = this.calculatePlayerTeamStrength();
@@ -1508,6 +1516,11 @@ processMatchday(opts = {}) {
             UI.alert("⛔ Te weinig spelers!", `Je had minder dan 11 spelers.<br><br>De club heeft noodgedwongen <strong>${added} amateurspeler(s)</strong> uit de jeugd doorgeschoven. Regel snel versterking!`);
         }
 
+        // Bij beker of Europa kun je je basis sparen: dan speelt de bank die wedstrijd
+        const spare = Store.state.club.midweek === 'rest' && this.midweekMatch();
+        const savedLineup = spare ? JSON.stringify(Store.state.lineup) : null;
+        if(spare) this.pickRestLineup();
+
         // 4. Bekerwedstrijden (op vaste dagen)
         if(Store.state.cup && Store.state.cup.inTournament) {
             const days = [5, 10, 15, 20];
@@ -1515,6 +1528,11 @@ processMatchday(opts = {}) {
         }
         // 4b. Europa Cup (groepsfase en knock-out op vaste dagen)
         this.processEuropeDay();
+        // Daarna je eigen elftal weer; blessures, vorm en vermoeidheid van die wedstrijd tellen nu mee
+        if(savedLineup) Store.state.lineup = JSON.parse(savedLineup);
+        if(Store.state.club.autoLineup) this.autoPickLineup();
+        this.validateLineup();
+        if(me) me.strength = this.calculatePlayerTeamStrength();
 
         // 5. Financiën (Salaris & Onderhoud)
         const wages = Store.state.team.reduce((sum, p) => sum + p.wage, 0);
@@ -1608,12 +1626,13 @@ processMatchday(opts = {}) {
             if(p.injuredWeeks > 0) p.injuredWeeks--;
             if(p.suspended > 0) p.suspended--;
         });
+        this.recoverSquad(); // conditie: een deel van de vermoeidheid verdwijnt
 
         // 10. Afronding & Training Reset
         Store.state.finance.lastWeek = { ...report, profit: report.income - report.expenses };
         
         if(Store.state.training) Store.state.training.done = false;
-        // Trainingsvermoeidheid aftellen; vermoeide spelers vallen uit de trainingsselectie
+        // Trainingsrust aftellen; wie net getraind heeft, valt uit de trainingsselectie
         Store.state.team.forEach(p => { if(p.trainCooldown > 0) p.trainCooldown--; });
         if(Store.state.training && Store.state.training.selected) {
             Store.state.training.selected = Store.state.training.selected.filter(id => {
@@ -1966,8 +1985,8 @@ simulateRound(divNr, report) {
         const info = {
             my: iAmHome ? hg : ag, their: iAmHome ? ag : hg,
             tactic: Store.state.club.tactic, oppStyle: opp.style || null, oppName: opp.name,
-            lineup: lineup.map(p => ({ id: p.id, name: p.name, pos: p.pos, ovr: p.ovr, hurt: hurt.has(p.id) })),
-            bench: bench.map(p => ({ id: p.id, name: p.name, pos: p.pos, ovr: p.ovr }))
+            lineup: lineup.map(p => ({ id: p.id, name: p.name, pos: p.pos, ovr: p.ovr, hurt: hurt.has(p.id), cond: Math.max(0, this.condOf(p) - Math.round(this.matchLoad(p) / 2)) })),
+            bench: bench.map(p => ({ id: p.id, name: p.name, pos: p.pos, ovr: p.ovr, cond: this.condOf(p) }))
         };
         info.advice = this.assistantAdvice(info);
         return info;
@@ -1997,6 +2016,7 @@ simulateRound(divNr, report) {
                 if(l.gk === outP.id) { l.gk = inP.id; done = true; }
                 ['def', 'mid', 'att'].forEach(k => { const i = (l[k] || []).indexOf(outP.id); if(i > -1 && !done) { l[k][i] = inP.id; done = true; } });
                 if(done) {
+                    this._halftimeSub = { in: inP.id, out: outP.id };
                     notes.push(`🔁 Wissel: ${inP.name} voor ${outP.name}`);
                     pm.first.state.events.push({ min: 46, type: 'sub', side: iAmHome ? 'home' : 'away', text: `🔁 46' Wissel: ${inP.name} komt in de ploeg voor ${outP.name}` });
                 }
@@ -2184,7 +2204,7 @@ generateNews() {
         const player = Store.state.team.find(p => p.id === id);
         if(player && player.injuredWeeks > 0) return UI.toast("Geblesseerde spelers kunnen niet trainen!");
         if(player && player.trainCooldown > 0 && !Store.state.training.selected.includes(id)) {
-            return UI.toast(`${player.name} is nog moe van de vorige training. Volgende week weer!`);
+            return UI.toast(`${player.name} heeft vorige week getraind. Volgende week weer!`);
         }
 
         const sel = Store.state.training.selected;
@@ -2200,11 +2220,55 @@ generateNews() {
         UI.render(); 
     },
 
+    // Kan deze speler nu trainen én nog beter worden?
+    canTrain(p) {
+        return !(p.injuredWeeks > 0) && !(p.trainCooldown > 0) && !p.loan && !this.hasPendingSale(p.id) && (p.potential ?? p.ovr) > p.ovr;
+    },
+
+    // De assistent vult de trainingsgroep: jouw keuze blijft staan, daarna jong talent met de meeste groeiruimte
+    assistantTrainingPick() {
+        const t = Store.state.training;
+        const slots = this.getTrainingSlots(Store.state.club.facilities.training);
+        const chance = p => p.age <= 21 ? 3 : p.age <= 25 ? 2 : p.age <= 29 ? 1 : 0;
+        const pool = Store.state.team.filter(p => this.canTrain(p) && !t.selected.includes(p.id))
+            .sort((a, b) => chance(b) - chance(a) || (b.potential - b.ovr) - (a.potential - a.ovr));
+        t.selected = [...t.selected, ...pool.map(p => p.id)].slice(0, slots);
+        return t.selected;
+    },
+
+    letAssistantPick() {
+        const t = Store.state.training;
+        if(!t || t.done) return UI.toast("Training voor deze week is al gedaan!");
+        const before = t.selected.length;
+        if(this.assistantTrainingPick().length === before) UI.toast(before ? "De trainingsgroep is al compleet." : "Niemand heeft nu baat bij training.");
+        Store.save(); UI.render();
+    },
+
+    setAutoTraining(on) {
+        if(!Store.state.training) Store.state.training = { selected: [], done: false };
+        Store.state.training.auto = !!on;
+        Store.save(); UI.render();
+        UI.toast(on ? 'Je assistent traint voortaan elke speelronde' : 'Je regelt de training weer zelf');
+    },
+
+    // Elke speelronde automatisch, zonder melding; het resultaat staat op het overzicht en bij Training
+    runAutoTraining() {
+        if(this.assistantTrainingPick().length === 0) return;
+        this._trainSelected(true);
+    },
+
     executeTraining() {
         const t = Store.state.training;
         if(!t || t.done) return;
         if(t.selected.length === 0) return UI.toast("Selecteer eerst spelers.");
+        const report = this._trainSelected(false);
+        Store.save();
+        UI.render();
+        UI.alert("💪 Training voltooid!", `Resultaten:<br>- ${report.join("<br>- ")}`);
+    },
 
+    _trainSelected(auto) {
+        const t = Store.state.training;
         const lvl = Store.state.club.facilities.training;
         let report = [];
 
@@ -2212,7 +2276,7 @@ generateNews() {
             const p = Store.state.team.find(x => x.id === pid);
             if(p) {
                 if(p.potential === undefined) this.assignPotential(p);
-                // Na een training is een speler een week moe (kan pas over 2 speelrondes weer)
+                // Na een training slaat een speler een week over (kan pas over 2 speelrondes weer)
                 p.trainCooldown = 2;
 
                 const { min, max } = this.getTrainingGrowthRange(lvl);
@@ -2244,9 +2308,8 @@ generateNews() {
         });
 
         t.done = true;
-        Store.save();
-        UI.render();
-        UI.alert("💪 Training voltooid!", `Resultaten:<br>- ${report.join("<br>- ")}`);
+        t.last = { season: Store.state.game.season, day: Store.state.game.day, auto, lines: report };
+        return report;
     },
 
     // --- MATCH ENGINE ---
@@ -2301,6 +2364,8 @@ generateNews() {
         // Medische staf: lagere blessurekans en kortere uitval
         const medical = Store.state.club.facilities.medical;
         const injuryChance = this.getInjuryChance(medical);
+        const riskOf = p => 1 + Math.max(0, CONFIG.condition.fit - this.condOf(p)) / 20;
+        const fatigueRisk = myLineup.length ? myLineup.reduce((s, p) => s + riskOf(p), 0) / myLineup.length : 1;
 
         // --- DE SIMULATIE (9 blokken van 10 minuten; bij rustbeslissingen in twee delen) ---
         const st = opts.state || {};
@@ -2382,10 +2447,12 @@ generateNews() {
             }
             
             // 3. KANS OP BLESSURE (Alleen voor jouw spelers, met echte uitval)
-            if(playerInvolved && myLineup.length > 0 && Math.random() < injuryChance) {
+            if(playerInvolved && myLineup.length > 0 && Math.random() < injuryChance * fatigueRisk) {
                 const candidates = myLineup.filter(p => !alreadyHurt.has(p.id));
                 if(candidates.length > 0) {
-                    const unlucky = UTILS.choice(candidates);
+                    // Vermoeide spelers lopen meer risico
+                    let roll = Math.random() * candidates.reduce((s, p) => s + riskOf(p), 0);
+                    const unlucky = candidates.find(p => (roll -= riskOf(p)) <= 0) || candidates[candidates.length - 1];
                     alreadyHurt.add(unlucky.id);
                     // Uitvalduur: 2-6 'ticks' = mist 1 tot 5 wedstrijden; medische staf verkort dit
                     let duration = UTILS.rand(2, 6) - this.getInjuryDurationReduction(medical);
@@ -2634,6 +2701,7 @@ endSeason() {
             p.age++;
             p.injuredWeeks = 0;
             p.suspended = 0;
+            p.cond = 100; // zomerstop: iedereen weer fit
             // Al verkochte spelers (wachten op de window) stoppen niet: anders gaat het transferbedrag verloren
             if(!this.hasPendingSale(p.id) && Math.random() < this.retirementChance(p.age)) {
                 retiring.push(p);
@@ -2744,3 +2812,5 @@ Object.assign(Engine, ClubHistoryMethods);
 // Staf (js/staff.js) en de levende transfermarkt (js/market.js)
 Object.assign(Engine, StaffMethods);
 Object.assign(Engine, MarketMethods);
+// Conditie: vermoeidheid, herstel en rouleren (js/condition.js)
+Object.assign(Engine, ConditionMethods);

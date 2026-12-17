@@ -1,4 +1,4 @@
-# ⚽ Online Voetbal Manager — v3.25
+# ⚽ Online Voetbal Manager — v3.26
 
 Een snelle, moderne voetbalmanagement-sim die volledig in de browser draait.
 Geen installatie, geen back-end: je speelt meteen, ook offline en op je telefoon als app.
@@ -29,7 +29,8 @@ Geen installatie, geen back-end: je speelt meteen, ook offline en op je telefoon
 ### 🧠 Management
 * **Selectie en opstelling:** stel je elftal samen of laat het automatisch kiezen. Spelers in vorm krijgen voorrang.
 * **Spelerskaarten:** bekijk je selectie als kaarten. Je verkoopt en verlengt direct vanaf de kaart of het profiel, en ziet per speler hoeveel groeiruimte hij nog heeft of dat hij aan zijn plafond zit.
-* **Training:** train spelers tot hun (verborgen) potentieel. Jonge spelers groeien sneller, en na een training is een speler een week moe.
+* **Training:** train spelers tot hun (verborgen) potentieel. Jonge spelers groeien sneller, en na een training slaat een speler een week over. Je assistent kan de groep kiezen of elke speelronde automatisch trainen.
+* **Conditie:** wedstrijden kosten energie, ouderen meer dan jongeren. Onder 80% speelt iemand minder goed en raakt hij sneller geblesseerd. Een betere medische staf en fysiotherapeut laten spelers sneller herstellen. In een beker- of Europese week kies je of je basis speelt of rust krijgt, en je assistent kan elke ronde automatisch opstellen.
 * **Contracten:** verleng op tijd. Het dashboard waarschuwt voor aflopende contracten.
 * **Bestuur:** een sportief doel (promotie, bovenin, middenmoot of handhaven) en een financieel doel. Haal je ze, dan begin je het volgende seizoen met meer vertrouwen. Bij te weinig vertrouwen word je ontslagen en zoek je een nieuwe club.
 
@@ -76,7 +77,7 @@ Geen installatie, geen back-end: je speelt meteen, ook offline en op je telefoon
 
 ### 📱 Overig
 * **PWA:** installeer het spel als app op je telefoon of computer; het werkt ook offline.
-* **Opslaan:** automatisch in je browser. Met een save-code kun je je spel exporteren en op een ander apparaat inladen.
+* **Opslaan:** automatisch in je browser. Bewaar je spel als back-upbestand of save-code, om het veilig te stellen of op een ander apparaat verder te spelen. Het spel herinnert je er af en toe aan.
 * **Licht en donker thema.**
 
 ---
@@ -109,15 +110,16 @@ Open daarna `http://localhost:8000`.
 | `js/staff.js` | Staf: rollen, kandidaten, effecten en salarissen |
 | `js/market.js` | Levende transfermarkt: AI-transfers, geruchten, deadline day, huren/verhuren, doorverkoop, ster wil weg |
 | `js/europe.js` | Europa Cup: plaatsing, groepsfase en knock-out |
+| `js/condition.js` | Conditie: vermoeidheid, herstel en rouleren bij beker en Europa |
 | `js/clubhistory.js` | Clubhistorie, records, legendes en het spelersprofiel met potentieel |
 | `js/tutorial.js` | Checklist en tips voor nieuwe managers |
 | `js/matchview.js` | Wedstrijdweergave: veld, tribunes, momentum, statistieken en goal-animatie |
 | `js/views.js` | Alle schermen |
 | `js/utils.js` | Hulpfuncties (geld, logo's, shuffle) |
 | `js/icons.js` | Iconenset (Tabler Icons, MIT) die emoji in de interface vervangt |
-| `fonts/` | Barlow Condensed (SIL Open Font License), lokaal voor offline gebruik |
+| `fonts/` | Inter en Barlow Condensed (SIL Open Font License), lokaal voor offline gebruik |
 
-**Balans aanpassen?** De belangrijkste knoppen staan in `js/config.js`: `economy` (salarissen en rente), `sponsorSlots`, `boards`, `cupPrizes`, `difficulties` en `eventChance`.
+**Balans aanpassen?** De belangrijkste knoppen staan in `js/config.js`: `economy` (salarissen en rente), `sponsorSlots`, `boards`, `cupPrizes`, `difficulties`, `condition` en `eventChance`.
 
 **Nieuw JavaScript-bestand of lettertype?** Voeg het ook toe aan de lijst in `sw.js`, anders werkt het niet offline.
 

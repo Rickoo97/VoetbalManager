@@ -36,7 +36,8 @@ export const Views = {
                         <span class="mode-desc">${m.desc}</span>
                     </button>`).join("")}
                 </div>
-            </div><button class="primary" id="btn-start" style="width:100%">Start Carrière</button>`;
+            </div><button class="primary" id="btn-start" style="width:100%">Start Carrière</button>
+            <label class="file-btn" style="margin:10px 0 0">📂 Back-up terugzetten<input type="file" accept=".txt,text/plain" onchange="UI.importBackupFile(this)"></label>`;
         return d;
     },
 
@@ -127,6 +128,16 @@ export const Views = {
                               : `<span>⚖️ gelijkwaardig</span>`;
                 scout = `<div>🔎 Tegenstander speelt <strong>${CONFIG.tactics[oppStyle].name}</strong> — ${verdict}</div>`;
             }
+            // Beker of Europa in dezelfde speelronde: wie speelt die wedstrijd?
+            const mid = Engine.midweekMatch();
+            let midweekHtml = '';
+            if(mid) {
+                const str = Engine.midweekStrengths(), cur = c.midweek === 'rest' ? 'rest' : 'strong';
+                const opt = (k, label, v) => `<button type="button" class="chip ${cur === k ? 'active' : ''}" data-midweek="${k}" aria-pressed="${cur === k}">${label} (${v})</button>`;
+                midweekHtml = `<div class="hero-midweek"><div>${mid.icon} Je speelt deze ronde ook <strong>${mid.name}</strong>. Wie speelt die wedstrijd?</div>
+                    <div class="chips">${opt('strong', 'Sterkste elf', str.strong)}${opt('rest', 'Spaar je basis', str.rest)}</div>
+                    <small class="muted">${cur === 'rest' ? `Zo krijgen ${str.resting} basisspelers rust.` : 'Twee wedstrijden in één ronde kosten je basis extra veel conditie.'} Het getal is de teamsterkte.</small></div>`;
+            }
             hero = `<div class="hero-match">
                 <div class="hero-top">
                     <span>Speelronde ${next.day} · ${UTILS.getLeagueName(c.division)}</span>
@@ -138,6 +149,7 @@ export const Views = {
                     ${scout}
                     <div>📋 Jouw tactiek: <strong>${tacName}</strong> · <a href="#" data-nav-tab="tactics" style="color:var(--accent-text)">wijzigen</a></div>
                 </div>
+                ${midweekHtml}
                 <button class="primary hero-play" data-play-match>▶ Speel wedstrijd</button>
             </div>`;
         } else {
@@ -161,6 +173,17 @@ export const Views = {
         else if(freeSlots.length > 0) alerts.push(`<div class="alert-row info" data-nav-tab="sponsors">🤝 <span>${(s => s.charAt(0).toUpperCase() + s.slice(1))(freeSlots.map(t => CONFIG.sponsorSlots[t].short.toLowerCase()).join(', '))} nog vrij</span></div>`);
         const expiring = S.team.filter(p => p.contractYears <= 1 && !Engine.hasPendingSale(p.id));
         if(expiring.length > 0 && S.game.day >= 10) alerts.push(`<div class="alert-row warn" data-nav-tab="squad">📝 <span><strong>${expiring.length} aflopend${expiring.length > 1 ? 'e contracten' : ' contract'}</strong>: ${expiring.slice(0, 3).map(p => esc(p.name)).join(', ')}${expiring.length > 3 ? ' …' : ''}</span></div>`);
+        // Vermoeide basisspelers (als de assistent opstelt, regelt die het zelf)
+        const tired = next && !c.autoLineup ? Engine.getLineupPlayers().filter(p => Engine.isTired(p)).sort((a, b) => Engine.condOf(a) - Engine.condOf(b)) : [];
+        if(tired.length) alerts.push(`<div class="alert-row warn" data-nav-tab="tactics">🔋 <span><strong>${tired.length} basisspeler${tired.length > 1 ? 's zijn' : ' is'} moe</strong>: ${tired.slice(0, 3).map(p => `${esc(p.name)} (${Engine.condOf(p)}%)`).join(', ')}${tired.length > 3 ? ' …' : ''}</span></div>`);
+        // Wat de automatische training vorige ronde opleverde
+        const tl = S.training && S.training.last;
+        if(tl && tl.auto && tl.season === S.game.season && tl.day === S.game.day - 1) {
+            const up = tl.lines.filter(x => /\(\+[1-9]/.test(x));
+            if(up.length) alerts.push(`<div class="alert-row good" data-nav-tab="training">💪 <span><strong>Training:</strong> ${up.map(esc).join(', ')}</span></div>`);
+        }
+        if(Store.backupDue()) alerts.push(`<div class="alert-row warn alert-backup">💾 <span><strong>Bewaar een back-up.</strong> ${Store.browserMayForget() ? 'Deze browser kan je spel wissen als je een week niet speelt. Zet het spel ook op je beginscherm.' : 'Dan ben je je carrière niet kwijt als je browser wordt opgeschoond.'}</span>
+            <span class="alert-actions"><button type="button" class="primary" data-backup>Bewaar</button><button type="button" class="secondary" data-backup-later>Later</button></span></div>`);
         const eu = Engine.getNextEuropeMatch();
         if(eu) {
             const inDays = eu.day - S.game.day;
@@ -180,7 +203,7 @@ export const Views = {
         const confCol = board.confidence < 25 ? '#ef4444' : board.confidence < 50 ? '#facc15' : '#22c55e';
         const mb = Engine.getMoraleBonus();
         const tiles = `<div class="tile-grid">
-            <div class="tile" data-nav-tab="squad"><div class="tile-label">Elftal</div><div class="tile-value" style="color:var(--accent-text)">${rating}</div><div class="tile-sub">${S.team.length} spelers in selectie</div></div>
+            <div class="tile" data-nav-tab="squad"><div class="tile-label">Elftal</div><div class="tile-value" style="color:var(--accent-text)">${rating}</div><div class="tile-sub">${S.team.length} spelers · conditie ${Engine.averageCondition()}%</div></div>
             <div class="tile"><div class="tile-label">Vorm</div>${formHtml}</div>
             <div class="tile"><div class="tile-label">Moraal</div><div class="tile-value" style="font-size:20px; margin-top:8px">${Engine.getMoraleLabel(c.morale ?? 60)}</div><div class="tile-sub">${mb >= 0 ? '+' : ''}${mb} teamsterkte</div></div>
             <div class="tile"><div class="tile-label">Bestuur</div><div class="tile-value" style="color:${confCol}">${board.confidence}%</div>
@@ -225,18 +248,28 @@ export const Views = {
         // Status blok
         let statusHtml = "";
         if(t.done) {
-            statusHtml = `<div class="card" style="background:rgba(34,197,94,0.1); border-color:#22c55e; text-align:center"><h3>✅ Training Voltooid</h3><p>Volgende week kun je weer trainen.</p></div>`;
+            statusHtml = `<div class="card" style="background:rgba(34,197,94,0.1); border-color:#22c55e; text-align:center"><h3>✅ Training Voltooid</h3><p>Volgende speelronde kun je weer trainen.</p></div>`;
         } else {
             const count = t.selected.length;
             let maxSlots = 2;
             if(facLvl >= 2) maxSlots = 3;
             if(facLvl >= 4) maxSlots = 4;
             const btnClass = count > 0 ? "primary" : "secondary";
-            statusHtml = `<div class="card" style="display:flex; justify-content:space-between; align-items:center">
-                <div><strong>Geselecteerd: ${count} / ${maxSlots}</strong><br><small class="muted">Hoger level = meer groei. Spelers groeien niet boven hun potentieel en zijn na een training een week moe.</small></div>
-                <button class="${btnClass}" onclick="Engine.executeTraining()">Start Training</button>
+            statusHtml = `<div class="card">
+                <div><strong>Geselecteerd: ${count} / ${maxSlots}</strong><br><small class="muted">Hoger level = meer groei. Spelers groeien niet boven hun potentieel en slaan na een training een week over.</small></div>
+                <div class="btn-row">
+                    <button class="secondary" onclick="Engine.letAssistantPick()" ${count >= maxSlots ? 'disabled' : ''}>✨ Laat de assistent kiezen</button>
+                    <button class="${btnClass}" onclick="Engine.executeTraining()">Start Training</button>
+                </div>
             </div>`;
         }
+        // Automatisch trainen + resultaat van de vorige training
+        const last = t.last;
+        statusHtml += `<div class="card">
+            <label class="switch-row"><input type="checkbox" id="chk-auto-training" ${t.auto ? 'checked' : ''} onchange="Engine.setAutoTraining(this.checked)">
+                <span><strong>Elke speelronde automatisch trainen</strong><small class="muted">Je assistent kiest jonge spelers met de meeste groeiruimte. Kies je zelf iemand, dan gaat die voor.</small></span></label>
+            ${last ? `<div class="last-training"><span class="muted">Vorige training (seizoen ${last.season}, ronde ${last.day}):</span> ${last.lines.map(UTILS.escapeHtml).join(', ')}</div>` : ''}
+        </div>`;
 
         // Lijst met spelers (Met Faces)
         let listHtml = `<div class="card"><table><thead><tr><th>Sel</th><th>Speler</th><th>Pos</th><th>OVR</th><th>Potentie</th></tr></thead><tbody>`;
@@ -244,8 +277,8 @@ export const Views = {
         Store.state.team.forEach(p => {
             const isSel = t.selected.includes(p.id);
             const injured = p.injuredWeeks > 0;
-            const tired = !isSel && p.trainCooldown > 0;
-            const check = injured ? "🚑" : (tired ? "😮‍💨" : (isSel ? "✅" : "⬜"));
+            const tired = !isSel && p.trainCooldown > 0; // vorige week getraind
+            const check = injured ? "🚑" : (tired ? "⏳" : (isSel ? "✅" : "⬜"));
             let rowStyle = isSel ? "background:rgba(34,197,94,0.1)" : "";
             if(injured || tired) rowStyle = "opacity:0.5";
             const face = UTILS.getPlayerFace(p, 36, { club: Store.state.club.name });
@@ -253,7 +286,7 @@ export const Views = {
             // Groeiruimte tot het potentieel (training stopt bij het plafond)
             const growth = Engine.growthLevel(p);
             let pot = growth > 0 ? "⭐".repeat(growth) : `<span class="pot-max">Plafond</span>`;
-            if(tired) pot += ` <span class="muted" style="font-size:11px">(moe)</span>`;
+            if(tired) pot += ` <span class="muted" style="font-size:11px">(net getraind)</span>`;
 
             listHtml += `<tr style="${rowStyle}; cursor:pointer" onclick="Engine.toggleTrainingSelect('${p.id}')">
                 <td>${check}</td>
@@ -549,17 +582,17 @@ export const Views = {
                         <div data-player-profile="${p.id}" style="cursor:pointer"><strong>${p.flag || ''} ${p.name}</strong>${potentialTag}${UTILS.formArrow(p.form)}<br><span class="muted">${p.age} jr • ${UTILS.fmtMoney(p.wage)}/wk</span></div>
                     </div>
                 </td>
-                <td style="${c};font-weight:bold">${p.ovr}</td>
+                <td style="${c};font-weight:bold">${p.ovr}<br>${Engine.condHtml(p, { noText: true })}</td>
                 <td class="muted" style="font-size:13px">${p.att || '-'}</td>
                 <td class="muted" style="font-size:13px">${p.def || '-'}</td>
                 <td class="muted" style="font-size:13px">${p.spd || '-'}</td>
-                <td>${status}</td>
+                <td>${status}<br>${Engine.condHtml(p)}</td>
                 <td style="${conColor}">${conText}</td>
                 <td class="money">${UTILS.fmtMoney(p.value)}</td>
                 <td>${btnAction}</td>
             </tr>`;
         });
-        d.innerHTML=h+`</tbody></table><p class="muted" style="font-size:12px; margin-top:10px">* Tik op een speler voor zijn profiel, potentieel en groeigrafiek. Spelers met nog 1 seizoen contract kun je verlengen. Contracten lopen af aan het einde van het seizoen. 🌟 = groot groeipotentieel, <strong>Plafond</strong> = training maakt hem niet meer beter.</p></div>`;
+        d.innerHTML=h+`</tbody></table><p class="muted" style="font-size:12px; margin-top:10px">* Tik op een speler voor zijn profiel, potentieel en groeigrafiek. Spelers met nog 1 seizoen contract kun je verlengen. Contracten lopen af aan het einde van het seizoen. 🌟 = groot groeipotentieel, <strong>Plafond</strong> = training maakt hem niet meer beter. Het balkje is de conditie: onder 80% speelt iemand iets minder goed, onder 70% is hij moe.</p></div>`;
         return d;
     },
 
@@ -593,11 +626,11 @@ export const Views = {
                         : `<button class="${sale.listed ? 'secondary' : 'pc-sell'} btn-list" data-id="${p.id}">${sale.listed ? 'Terug' : 'Verkoop'}</button>`;
                     if(years <= 1) actions += `<button class="primary btn-extend" data-id="${p.id}">Verleng</button>`;
                 }
-                html += `<div class="pc-cell"><div data-player-profile="${p.id}" style="cursor:pointer">${Cards.render(p, { badge, footer, growth: Engine.growthLevel(p) })}</div><div class="pc-actions">${actions}</div></div>`;
+                html += `<div class="pc-cell"><div data-player-profile="${p.id}" style="cursor:pointer">${Cards.render(p, { badge, footer, growth: Engine.growthLevel(p), cond: Engine.condHtml(p) })}</div><div class="pc-actions">${actions}</div></div>`;
             });
             html += `</div>`;
         });
-        return html + `<p class="muted" style="font-size:12px; margin-top:12px">Brons &lt; 60 · Zilver 60-69 · Goud 70-79 · Elite 80+. Tik op een kaart voor het profiel en potentieel. <strong>Verkoop</strong> zet een speler op de transferlijst, daarna kunnen clubs bieden. <strong>Plafond</strong> = training maakt hem niet meer beter.</p>`;
+        return html + `<p class="muted" style="font-size:12px; margin-top:12px">Brons &lt; 60 · Zilver 60-69 · Goud 70-79 · Elite 80+. Tik op een kaart voor het profiel en potentieel. <strong>Verkoop</strong> zet een speler op de transferlijst, daarna kunnen clubs bieden. <strong>Plafond</strong> = training maakt hem niet meer beter. Onder 80% conditie speelt iemand iets minder goed, onder 70% is hij moe.</p>`;
     },
 
     TransferMarket() {
@@ -803,6 +836,7 @@ export const Views = {
                 const fit = Engine.roleFit(p.pos, s.role);
                 inner = `<div class="pn-role">${s.role}</div>
                     <div class="pn-avatar">${UTILS.getPlayerFace(p, 40, { club })}<span class="pn-ovr ${fitClass(fit)}" title="${p.pos} op ${s.role}: ${eff}${eff < p.ovr ? ` (van ${p.ovr})` : ''}">${eff}</span></div>
+                    ${Engine.condHtml(p, { noText: true })}
                     <div class="player-info">${UTILS.escapeHtml(p.name.split(" ").slice(-1)[0])}${p.pos !== s.role ? ` <span class="pn-pos">${p.pos}</span>` : ''}</div>`;
             } else {
                 inner = `<div class="pn-role">${s.role}</div><div class="pn-avatar pn-empty">+</div><div class="player-info">Leeg</div>`;
@@ -819,7 +853,7 @@ export const Views = {
             const st = p.injuredWeeks > 0 ? '🚑' : p.suspended > 0 ? '🟥' : '';
             return `<div class="bench-chip ${avail ? '' : 'bench-off'}" ${avail ? `data-drag-bench="${p.id}" data-drag-id="${p.id}"` : ''}>
                 ${UTILS.getPlayerFace(p, 34, { club })}
-                <div class="bench-text"><strong>${UTILS.escapeHtml(p.name.split(" ").slice(-1)[0])}</strong><span>${p.pos} · ${p.ovr}${st ? ' ' + st : ''}</span></div>
+                <div class="bench-text"><strong>${UTILS.escapeHtml(p.name.split(" ").slice(-1)[0])}</strong><span>${p.pos} · ${p.ovr}${st ? ' ' + st : ''} · ${Engine.condOf(p)}%</span></div>
             </div>`;
         }).join('');
 
@@ -835,7 +869,9 @@ export const Views = {
                     <button class="secondary" id="btn-auto-lineup">✨ Auto-opstelling</button>
                 </div>
             </div>
-            <div class="fit-legend"><span><i class="fit-dot fit-good"></i>eigen positie</span><span><i class="fit-dot fit-ok"></i>verwant</span><span><i class="fit-dot fit-bad"></i>uit positie</span></div>
+            <label class="switch-row" style="margin-top:12px"><input type="checkbox" id="chk-auto-lineup" ${Store.state.club.autoLineup ? 'checked' : ''} onchange="Engine.setAutoLineup(this.checked)">
+                <span><strong>Elke speelronde automatisch opstellen</strong><small class="muted">Je assistent let op conditie, vorm en blessures. Verzet je zelf een speler, dan gaat dit uit.</small></span></label>
+            <div class="fit-legend"><span><i class="fit-dot fit-good"></i>eigen positie</span><span><i class="fit-dot fit-ok"></i>verwant</span><span><i class="fit-dot fit-bad"></i>uit positie</span><span><span class="cond cond-ok"><span class="cond-bar"><i style="width:80%"></i></span></span> conditie</span></div>
             <div class="pitch-container" id="pitch">
                 <div class="pitch-line center-line" style="width:100%; height:2px; top:50%; left:0; transform:none"></div>
                 <div class="pitch-line center-circle"></div>
@@ -950,8 +986,9 @@ export const Views = {
         const reductionNow = Engine.getInjuryDurationReduction(f.medical);
         const reductionNext = nextMedical ? Engine.getInjuryDurationReduction(nextMedical) : null;
 
-        const medicalCard = buildCard('medical', '🏥', 'Medische Staf', 'Minder blessures, en als het misgaat: sneller weer fit.', [
+        const medicalCard = buildCard('medical', '🏥', 'Medische Staf', 'Minder blessures en spelers die sneller herstellen.', [
             impactRow('🚑 Blessurekans (per 10 min)', `${(chanceNow * 100).toFixed(1)}%`, chanceNext !== null ? `${(chanceNext * 100).toFixed(1)}%` : null),
+            impactRow('🔋 Herstel na een wedstrijd', `${Math.round(Engine.recoveryRate(f.medical) * 100)}% per week`, nextMedical ? `${Math.round(Engine.recoveryRate(nextMedical) * 100)}% per week` : null),
             impactRow('⏱️ Kortere uitvalduur', `-${reductionNow} wk`, (reductionNext !== null && reductionNext !== reductionNow) ? `-${reductionNext} wk` : null),
         ]);
 
@@ -1210,6 +1247,13 @@ export const Views = {
         d.innerHTML = `
         <h2>⚙️ Instellingen</h2>
         <div class="card">
+            <h3>🌙 Weergave</h3>
+            <div class="chips">
+                <button type="button" class="chip ${Store.state.ui.theme !== 'light' ? 'active' : ''}" data-theme-set="dark">Donker</button>
+                <button type="button" class="chip ${Store.state.ui.theme === 'light' ? 'active' : ''}" data-theme-set="light">Licht</button>
+            </div>
+        </div>
+        <div class="card">
             <h3>🧭 Tutorial & tips</h3>
             <p class="muted" style="font-size:13px">Korte uitleg bovenaan elk scherm en de checklist "Eerste stappen" op het overzicht.</p>
             <label style="display:flex; align-items:center; gap:10px; cursor:pointer"><input type="checkbox" id="chk-tips" ${Store.state.tutorial && Store.state.tutorial.tips ? 'checked' : ''} onchange="if(!Store.state.tutorial) Store.state.tutorial={checklist:false,tips:true,visited:{},flags:{},tipsSeen:{}}; Store.state.tutorial.tips=this.checked; Store.save()"> Tips tonen</label>
@@ -1237,18 +1281,20 @@ export const Views = {
         </div>
 
         <div class="card">
-            <h3>💾 Save exporteren</h3>
-            <p class="muted" style="font-size:13px">Genereer een save-code om je carrière over te zetten naar een ander apparaat (bijv. van PC naar telefoon), of als back-up.</p>
-            <div style="display:flex; gap:8px; margin-bottom:10px">
-                <button class="primary" id="btn-export-save">Genereer save-code</button>
-                <button class="secondary" id="btn-copy-save">📋 Kopieer</button>
+            <h3>💾 Back-up bewaren</h3>
+            <p class="muted" style="font-size:13px">Bewaar je carrière als bestand, als reservekopie of om verder te spelen op een ander apparaat. ${Store.lastBackupLabel()}</p>
+            <div class="btn-row" style="margin-bottom:10px">
+                <button class="primary" data-backup>Back-up bewaren</button>
+                <button class="secondary" id="btn-export-save">Toon als code</button>
+                <button class="secondary" id="btn-copy-save">📋 Kopieer code</button>
             </div>
             <textarea id="export-area" readonly class="save-area" style="display:none" placeholder="Je save-code verschijnt hier..."></textarea>
         </div>
 
         <div class="card">
-            <h3>📥 Save importeren</h3>
-            <p class="muted" style="font-size:13px">Plak hier een save-code van een ander apparaat. <strong>Let op:</strong> dit overschrijft je huidige spel!</p>
+            <h3>📥 Back-up terugzetten</h3>
+            <p class="muted" style="font-size:13px">Kies een back-upbestand of plak een save-code. <strong>Let op:</strong> dit overschrijft je huidige spel!</p>
+            <label class="file-btn">📂 Kies back-upbestand<input type="file" id="import-file" accept=".txt,text/plain" onchange="UI.importBackupFile(this)"></label>
             <textarea id="import-area" class="save-area" placeholder="Plak je save-code hier..."></textarea>
             <button class="primary" id="btn-import-save" style="margin-top:10px">Importeer save</button>
         </div>
