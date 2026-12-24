@@ -1,5 +1,11 @@
 import { CONFIG } from './config.js';
 
+// Punten tussen de duizendtallen. Zelf doen, want toLocaleString kost op een telefoon bij het opstarten merkbaar tijd.
+const dots = (n) => {
+    const [whole, rest] = String(Math.round(Math.abs(n) * 1000) / 1000).split('.');
+    return `${n < 0 ? '-' : ''}${whole.replace(/\B(?=(\d{3})+$)/g, '.')}${rest ? ',' + rest : ''}`;
+};
+
 export const UTILS = {
     rid: () => Math.random().toString(36).slice(2, 10),
     rand: (min, max) => Math.floor(Math.random() * (max - min + 1)) + min,
@@ -9,10 +15,10 @@ export const UTILS = {
         return arr[Math.floor(Math.random() * arr.length)];
     },
     
-    fmtMoney: (n) => `${CONFIG.currency}\u00a0${n.toLocaleString('nl-NL')}`,
+    fmtMoney: (n) => `${CONFIG.currency}\u00a0${dots(n)}`,
     // Kort, voor lijsten: € 2,3 mln / € 450k
     fmtShort: (n) => {
-        const a = Math.abs(n), f = (v, d) => v.toLocaleString('nl-NL', { maximumFractionDigits: d });
+        const a = Math.abs(n), f = (v, d) => dots(Math.round(v * 10 ** d) / 10 ** d);
         return `${CONFIG.currency}\u00a0${a >= 999500 ? `${f(n / 1e6, a >= 1e7 ? 1 : 2)}\u00a0mln` : a >= 1000 ? `${f(Math.round(n / 1000), 0)}k` : f(n, 0)}`;
     },
     

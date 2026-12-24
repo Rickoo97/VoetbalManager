@@ -1,6 +1,7 @@
 import { CONFIG } from './config.js';
 import { Engine } from './engine.js';
 import { UI } from './ui.js';
+import { UTILS } from './utils.js';
 
 export const Store = {
     state: {
@@ -42,6 +43,7 @@ export const Store = {
     },
 
     init() {
+        this.pickSlot(this.currentSlot());
         const saved = localStorage.getItem(this.slotKey(this.currentSlot()));
         if (saved) {
             try {
@@ -209,6 +211,7 @@ export const Store = {
                 if(this.state.ui.currentTab === 'welcome' && this.state.team && this.state.team.length > 0) {
                     this.state.ui.currentTab = 'dashboard';
                 }
+                this._restoreTab();
 
             } catch (e) { 
                 console.error("Savegame corrupt of verouderd:", e);
@@ -297,9 +300,9 @@ export const Store = {
 
     save(showToast = false) { 
         // Nooit opslaan midden in een wedstrijd (rust): dan zou een herlaadactie de ronde half bewaren
-        if(Engine._pendingMatch) return;
+        if(Engine._pendingMatch || this._closing) return;
         try {
-            localStorage.setItem(this.slotKey(this.currentSlot()), JSON.stringify(this.state));
+            this._write(this.currentSlot(), JSON.stringify(this.state));
         } catch(e) {
             UI.toast("⚠️ Opslaan mislukt: de opslag van je browser is vol.");
             return;
@@ -308,9 +311,36 @@ export const Store = {
     },
     
     wipe() {
-        localStorage.removeItem(this.slotKey(this.currentSlot()));
-        location.reload();
+        this._erase(this.currentSlot());
+        this._reload();
     },
+
+    // Elke keer opslaan krijgt een eigen stempel. Klopt die niet meer, dan is het spel in een
+    // ander venster verder gespeeld (tabblad én app) en laadt dit venster de nieuwste stand.
+    _stampKey(n) { return this.slotKey(n) + '_t'; },
+    _write(n, json) {
+        localStorage.setItem(this.slotKey(n), json);
+        this._stamp = UTILS.rid();
+        this._slot = n;
+        localStorage.setItem(this._stampKey(n), this._stamp);
+    },
+    _erase(n) { ['', '_t', '_rust'].forEach(x => localStorage.removeItem(this.slotKey(n) + x)); },
+    changedElsewhere() { return this.currentSlot() !== this._slot || localStorage.getItem(this._stampKey(this._slot)) !== this._stamp; },
+    pickSlot(n) {
+        if(n !== this.currentSlot()) localStorage.setItem("ovm_current_slot", String(n));
+        this._slot = n;
+        this._stamp = localStorage.getItem(this._stampKey(n));
+    },
+    // Ander spel in dit venster: opnieuw laden, en dan niet naar het scherm van het vorige spel
+    _reload() { this._closing = true; localStorage.removeItem('ovm_tab'); location.reload(); },
+
+    // Telefoon sloot de app af? Dan verder op het scherm waar je was; na een paar uur begin je bij Overzicht
+    rememberTab() { if(!this._closing && this.state.ui.currentTab !== 'welcome') localStorage.setItem('ovm_tab', `${this.state.ui.currentTab}|${Date.now()}`); },
+    _restoreTab() {
+        const [tab, at] = (localStorage.getItem('ovm_tab') || '').split('|');
+        if(tab && this.state.team && this.state.team.length > 0) this.state.ui.currentTab = Date.now() - at < 4 * 60 * 60 * 1000 ? tab : 'dashboard';
+    },
+    halftimeKey() { return this.slotKey(this.currentSlot()) + '_rust'; }, // zie Engine.keepHalftime
 
     // --- SAVE-SLOTS (3 losse carrières) ---
     // Slot 1 gebruikt de oude sleutel, zodat bestaande saves vanzelf in slot 1 staan.
@@ -343,12 +373,37 @@ export const Store = {
         if(n === this.currentSlot()) return;
         if(this.state.team && this.state.team.length > 0) this.save();
         localStorage.setItem("ovm_current_slot", String(n));
-        location.reload();
+        this._reload();
     },
     deleteSlot(n) {
-        localStorage.removeItem(this.slotKey(n));
-        if(n === this.currentSlot()) location.reload();
+        this._erase(n);
+        if(n === this.currentSlot()) this._reload();
         else UI.render();
+    },
+    hasGames() { return this.getSlotSummaries().some(s => s.info); },
+
+    // Alle slots samen als tekst, om je carrières in één keer mee te nemen naar de app op je beginscherm
+    BUNDLE: 'VOETBALMANAGER',
+    exportGames() {
+        const games = {};
+        for(let n = 1; n <= this.SLOT_COUNT; n++) {
+            const raw = localStorage.getItem(this.slotKey(n));
+            if(raw) games[n] = JSON.parse(raw);
+        }
+        return this.BUNDLE + JSON.stringify({ slot: this.currentSlot(), games });
+    },
+    importGames(text) {
+        if(!text.startsWith(this.BUNDLE)) return this.importSave(text); // losse save-code
+        try {
+            const { slot, games } = JSON.parse(text.slice(this.BUNDLE.length));
+            const list = Object.entries(games).filter(([n, g]) => +n >= 1 && +n <= this.SLOT_COUNT && g.club && Array.isArray(g.team));
+            if(!list.length) throw new Error("geen spel");
+            list.forEach(([n, g]) => this._write(+n, JSON.stringify(g)));
+            localStorage.setItem("ovm_current_slot", String(games[slot] ? slot : list[0][0]));
+            this._reload();
+        } catch(e) {
+            UI.toast("❌ Dit is geen spel van VoetbalManager. Kopieer het opnieuw.");
+        }
     },
 
     // Save als tekst-code (voor overzetten naar een ander apparaat)
@@ -412,12 +467,13 @@ export const Store = {
     },
 
     importSave(code) {
+        if((code || "").trim().startsWith(this.BUNDLE)) return this.importGames(code.trim());
         try {
             const json = decodeURIComponent(escape(atob((code || "").trim())));
             const parsed = JSON.parse(json);
             if(!parsed.club || !parsed.team) throw new Error("invalid save");
-            localStorage.setItem(this.slotKey(this.currentSlot()), json);
-            location.reload();
+            this._write(this.currentSlot(), json);
+            this._reload();
         } catch(e) {
             UI.toast("❌ Ongeldige save-code!");
         }

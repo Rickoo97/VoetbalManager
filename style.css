@@ -41,7 +41,12 @@ body.light-mode {
 
 /* --- BASIS STYLES --- */
 * { box-sizing: border-box; }
+/* Voelt als een app: niet verversen door omlaag te trekken, niet doorveren, geen zoom bij dubbeltikken */
+html { height: 100%; overflow: hidden; overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   margin: 0;
   font-family: var(--font-family);
   background: var(--bg-body);
@@ -113,10 +118,7 @@ body {
   margin-right: 10px; /* Icoon naast tekst op desktop */
 }
 
-.nav-item:hover {
-  background: rgba(128, 128, 128, 0.1);
-  color: var(--text-main);
-}
+@media (hover: hover) { .nav-item:hover { background: rgba(128, 128, 128, 0.1); color: var(--text-main); } }
 
 .nav-item.active {
   background: var(--accent);
@@ -212,10 +214,10 @@ button {
   font-weight: 600;
   transition: 0.2s;
 }
-button:hover { filter: brightness(95%); }
+@media (hover: hover) { button:hover { filter: brightness(95%); } }
 
 button.primary { background: var(--accent); color: var(--accent-contrast); border: none; }
-button.primary:hover { filter: brightness(110%); }
+@media (hover: hover) { button.primary:hover { filter: brightness(110%); } }
 
 button.danger { background: var(--danger); color: white; border: none; }
 
@@ -234,7 +236,7 @@ button.secondary { background: rgba(128,128,128,0.2); border: none; }
   justify-content: center;
   min-width: 40px;
 }
-.btn-icon:hover { background: rgba(255, 255, 255, 0.1); transform: scale(1.1); }
+@media (hover: hover) { .btn-icon:hover { background: rgba(255, 255, 255, 0.1); transform: scale(1.1); } }
 
 /* KOFFIE KNOP (SIDEBAR) */
 .btn-coffee {
@@ -250,14 +252,14 @@ button.secondary { background: rgba(128,128,128,0.2); border: none; }
   margin-bottom: 10px;
   transition: transform 0.2s;
 }
-.btn-coffee:hover { transform: scale(1.02); }
+@media (hover: hover) { .btn-coffee:hover { transform: scale(1.02); } }
 
 /* TABLE */
 table { width: 100%; border-collapse: collapse; min-width: 500px; /* Zorgt voor scroll op mobiel */ }
 th, td { text-align: left; padding: 12px; border-bottom: 1px solid var(--border); }
 th { color: var(--text-muted); font-size: 12px; text-transform: uppercase; }
 tbody tr { transition: background 0.15s; }
-tbody tr:hover { background: rgba(128,128,128,0.07); }
+@media (hover: hover) { tbody tr:hover { background: rgba(128,128,128,0.07); } }
 .pill { background: rgba(128,128,128,0.15); padding: 4px 8px; border-radius: 99px; font-size: 12px; font-weight: bold; }
 .pill-gk { background: rgba(234,179,8,0.2); color: #eab308; }
 
@@ -698,7 +700,7 @@ button.chip { color: inherit; font: inherit; } button.chip.active { color: var(-
 .box-bottom { width: 60%; height: 60px; bottom: 0; left: 20%; border: 2px solid rgba(255,255,255,0.3); border-bottom: none; background: transparent !important; }
 
 .player-node { position: absolute; transform: translate(-50%, -50%); text-align: center; cursor: grab; width: 72px; touch-action: none; user-select: none; -webkit-user-select: none; z-index: 1; }
-.player-node:hover .pn-avatar { transform: scale(1.06); }
+@media (hover: hover) { .player-node:hover .pn-avatar { transform: scale(1.06); } }
 .pn-role { font-family: var(--font-display); font-weight: 700; font-size: 11px; color: rgba(255,255,255,0.85); letter-spacing: 0.5px; text-shadow: 0 1px 2px rgba(0,0,0,0.6); margin-bottom: 1px; }
 .pn-avatar { position: relative; width: 44px; height: 44px; margin: 0 auto; transition: transform 0.15s; }
 .pn-avatar .player-face { border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.35); }
@@ -731,8 +733,10 @@ button.chip { color: inherit; font: inherit; } button.chip.active { color: var(-
 .drag-ghost.bench-chip { width: 150px; }
 
 /* MODAL */
-.modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 3000; }
-.modal-content { background: var(--bg-card); padding: 20px; border-radius: 12px; width: 90%; max-width: 500px; border: 1px solid var(--border); max-height: 80vh; overflow-y: auto; }
+.modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 3000;
+  padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); }
+.modal-content { background: var(--bg-card); padding: 20px 20px 0; border-radius: 12px; width: 100%; max-width: 500px; border: 1px solid var(--border); max-height: min(100%, 760px); overflow-y: auto; overscroll-behavior: contain; }
+.modal-amount { margin-top: 6px; min-height: 20px; font-size: 14px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .modal-body { line-height: 1.5; }
 .modal-input {
   width: 100%;
@@ -883,9 +887,9 @@ button.chip { color: inherit; font: inherit; } button.chip.active { color: var(-
   to { opacity: 1; transform: translateY(0); }
 }
 .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
-.modal-footer { margin-top: 20px; text-align: right; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.modal-footer { position: sticky; bottom: 0; z-index: 2; margin-top: 8px; padding: 12px 0 20px; background: var(--bg-card); text-align: right; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; } /* knoppen blijven in beeld bij lange meldingen */
 .player-select-row { display: flex; justify-content: space-between; padding: 8px; border-bottom: 1px dashed var(--border); cursor: pointer; }
-.player-select-row:hover { background: rgba(255,255,255,0.05); }
+@media (hover: hover) { .player-select-row:hover { background: rgba(255,255,255,0.05); } }
 .player-select-row.disabled { opacity: 0.5; pointer-events: none; }
 
 /* --- VISUALS --- */
@@ -925,8 +929,40 @@ button.chip { color: inherit; font: inherit; } button.chip.active { color: var(-
 .player-face svg { display: block; width: 100%; height: 100%; }
 body.light-mode .player-face { border-color: rgba(0,0,0,0.08); }
 
-/* --- MOBILE RESPONSIVENESS (Dit vervangt je oude blok) --- */
-@media (max-width: 768px) {
+/* Tabellen op een klein scherm: bijzaken vervallen (.hide-sm) of staan onder de naam (.only-sm) */
+.only-sm { display: none; }
+span.only-sm.muted { font-size: 12px; font-weight: 400; }
+@media (max-width: 768px), (max-height: 500px) and (orientation: landscape) {
+  .card table { min-width: 0; }
+  .hide-sm { display: none !important; }
+  .only-sm { display: inline; }
+  .season-table, .season-table tbody { display: block; }
+  .season-table thead { display: none; }
+  .season-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .season-table td { display: block; padding: 0; border: none; }
+  .season-table td:nth-child(1) { order: -2; font-weight: 700; }
+  .season-table td:nth-child(6) { order: -1; margin-left: auto; }  /* resultaat */
+  .season-table td:nth-child(2) { flex: 1 1 100%; }
+  .season-table td:nth-child(n+2):not(:nth-child(6)) { font-size: 13px; color: var(--text-muted); }
+  .season-table td:last-child { margin-left: auto; text-align: right; }
+}
+/* De selectie heeft tien kolommen: ook op een tablet per speler twee regels */
+@media (max-width: 1100px) {
+  .card .squad-table, .squad-table tbody { display: block; min-width: 0; }
+  .squad-table thead, .squad-table .hide-sm { display: none !important; }
+  .squad-table .only-sm { display: inline; }
+  .squad-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .squad-table td { display: block; padding: 0; border: none; }
+  .squad-table td:nth-child(2) { order: -2; flex: 1 1 calc(100% - 70px); min-width: 0; }              /* naam */
+  .squad-table td:nth-child(3) { order: -1; margin-left: auto; text-align: right; font-size: 18px; }  /* rating */
+  .squad-table td:nth-child(n+7) { font-size: 13px; }
+  .squad-table td:last-child { margin-left: auto; }                                                   /* knop */
+  .squad-table td button { padding: 8px 14px !important; font-size: 13px !important; }
+}
+@media (max-width: 360px) { .card { padding: 14px; } .card th, .card td { padding-left: 3px; padding-right: 3px; } .card th { font-size: 10px; } .nav-links { padding: 0 4px !important; gap: 2px !important; } .nav-item { min-width: 0 !important; } }
+
+/* --- TELEFOON (staand) --- */
+@media (max-width: 768px) and (orientation: portrait), (max-width: 768px) and (min-height: 501px) {
 
   /* 1. Layout draaien */
   .app-layout {
@@ -1050,10 +1086,6 @@ body.light-mode .player-face { border-color: rgba(0,0,0,0.08); }
     margin-bottom: 15px;
   }
   
-  table {
-    min-width: 600px;           /* Forceer breedte zodat je kunt scrollen */
-  }
-  
   /* Veld iets kleiner */
   /* Veld: iets hoger en zonder zoom (zoom verstoort slepen op touch) */
   .pitch-container { height: 470px; }
@@ -1069,14 +1101,15 @@ body.light-mode .player-face { border-color: rgba(0,0,0,0.08); }
   }
 
   /* 8. Grotere tikvlakken (richtlijn: ±44px) */
-  .chip { min-height: 40px; display: inline-flex; align-items: center; }
+  .chip { min-height: 40px; display: inline-flex; align-items: center; gap: 6px; }
   td button {
-    min-height: 40px;
-    min-width: 44px;
-    padding: 8px 12px !important;
-    font-size: 12px !important;
+    padding: 8px 14px !important;
+    font-size: 13px !important;
   }
-  th, td { padding-left: 8px; padding-right: 8px; }
+  .is-welcome .main-content { padding-bottom: env(safe-area-inset-bottom); }  /* startscherm heeft geen menubalk */
+  .is-welcome .view-container { padding-top: calc(15px + env(safe-area-inset-top)); }
+  .view-container { overscroll-behavior: contain; }
+  th, td { padding-left: 5px; padding-right: 5px; }
 
   /* Progress Bar animatie */
   .progress-bar { transition: width 0.5s ease-in-out; }
@@ -1195,3 +1228,87 @@ body.light-mode .player-face { border-color: rgba(0,0,0,0.08); }
 .bargain-tag { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: #ef4444; color: #fff; vertical-align: middle; }
 .loan-row, .tn-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px dashed var(--border); font-size: 13px; }
 .ht-advice { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: var(--accent-soft); font-size: 13px; }
+
+/* ===== App op je telefoon (js/app.js) ===== */
+.welcome-card { max-width: 400px; margin: clamp(0px, 9vh, 100px) auto 30px; text-align: center; }
+@media (max-width: 768px) { .welcome-card { margin-top: 0; } }
+.offer-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-bottom: 1px dashed var(--border); } .offer-row:last-child { border-bottom: none; }
+.offer-row > div:first-child { flex: 1 1 200px; } .offer-actions { display: flex; flex: 0 1 200px; gap: 8px; } .offer-actions button { flex: 1; min-height: 44px; }
+@media (max-width: 480px) { .offer-actions { flex-basis: 100%; } }
+
+/* Wedstrijd op een telefoon: compacter, zodat het verslag onder het veld in beeld blijft */
+@media (max-width: 480px) and (min-height: 501px) {
+  .live-box { padding: 10px 12px 0; }
+  .live-competition { margin-bottom: 2px; } .live-stadium { margin-bottom: 6px; }
+  .live-scoreboard { padding: 8px 12px; } .live-clock-row { margin: 8px 0 6px; }
+  .lp-wrap { margin: 4px 0; } .lp-stand { height: 15px; }
+  .lp-momentum { margin: 2px 0 4px; } .lp-mom-svg { height: 32px; }
+  .lp-speed, .lp-tabs { margin: 4px 0; } .lp-speed-btn, .lp-tab { min-height: 38px !important; }
+  .live-feed { min-height: 84px !important; padding: 6px; }
+  .live-box .modal-footer { margin-top: 4px; padding: 6px 0 12px; }
+}
+
+/* Keuzelijsten overal hetzelfde: sommige browsers geven ze anders een witte systeemstijl met onleesbare tekst */
+select { -webkit-appearance: none; appearance: none; padding-right: 30px !important; text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important; background-position: right 10px center !important; background-size: 12px 8px !important; }
+
+/* Laadscherm */
+#boot { position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; align-items: center; background: #0f172a; color: #f1f5f9; }
+#boot img { margin-top: calc(50vh - 74px); border-radius: 26px; }
+#boot strong { margin-top: 16px; font: 700 26px/32px var(--font-display); }
+.boot-help { margin-top: 28px; text-align: center; font-size: 14px; line-height: 2.6; visibility: hidden; animation: boot-help 0s 8s forwards; }
+@keyframes boot-help { to { visibility: visible; } }
+
+/* Tikken: meteen reactie, geen tekst selecteren en grote knoppen */
+@media (pointer: coarse) {
+  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  input, textarea { -webkit-user-select: text; user-select: text; }
+  input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px !important; } /* kleiner: een iPhone zoomt in bij het aantikken */
+  button, .file-btn, .btn-coffee { min-height: 44px; }
+  button:active, .nav-item:active, .chip:active, .file-btn:active, .btn-coffee:active, [data-nav-tab]:active, [data-player-profile]:active, [data-slot-key]:active { opacity: 0.6; transition-duration: 0s; }
+}
+
+/* De statusbalk van een iPhone heeft altijd witte tekst: in het lichte thema een donkere strook erachter */
+body.light-mode::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: #0f172a; z-index: 2500; }
+
+/* Toetsenbord open: melding in het zichtbare deel, menubalk uit de weg */
+.kb-open .modal-overlay { top: var(--vv-top); height: var(--vv-height); padding-top: 8px; padding-bottom: 8px; }
+@media (max-width: 768px) { .kb-open .sidebar { display: none !important; } }
+
+/* Installeren en je carrière meenemen */
+[data-app-slot]:empty { display: none; }
+.app-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; line-height: 1.5; }
+.app-steps li { display: flex; gap: 12px; } .app-steps button { margin-top: 8px; }
+.app-nr { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-contrast); font-weight: 700; font-size: 14px; }
+.app-tip { display: grid; gap: 6px; margin: 20px 0 0; padding: 14px; border-radius: 10px; background: var(--accent-soft); border: 1px solid var(--accent); font-size: 14px; } .app-tip button { margin-top: 6px; }
+.btn-row .btn-coffee { flex: 1 1 auto; margin: 0; display: flex; align-items: center; justify-content: center; gap: 6px; }
+
+/* Liggende telefoon: smalle menubalk links en één lage regel bovenin, zodat er ruimte blijft voor het spel */
+@media (max-height: 500px) and (orientation: landscape) {
+  .sidebar { width: calc(88px + env(safe-area-inset-left)); padding: 4px 4px 4px calc(4px + env(safe-area-inset-left)); }
+  .sidebar .brand, .sidebar .sidebar-footer { display: none; }
+  .nav-links { margin: 0; gap: 2px; overflow: hidden; }
+  .nav-item { flex: 1; min-height: 0; flex-direction: column; justify-content: center; padding: 2px 0; font-size: 10px; text-align: center; }
+  .nav-item span { margin: 0 0 2px !important; font-size: 19px; }
+  .nav-item.nav-secondary, #btn-theme-toggle { display: none; }
+  .nav-item.nav-more { display: flex; }
+  .top-header { height: 52px; gap: 16px; padding: 0 calc(14px + env(safe-area-inset-right)) 0 14px; }
+  .stats-group { gap: 18px; min-width: 0; } .stat-item .label { display: none; } .stat-item strong { font-size: 16px; white-space: nowrap; } .wk { display: inline; }
+  .actions-group button { white-space: nowrap; min-height: 40px; padding: 6px 16px; }
+  .view-container { padding: 14px calc(14px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) 14px; overscroll-behavior: contain; }
+  .is-welcome .view-container { padding-left: calc(14px + env(safe-area-inset-left)); }
+  .toast { bottom: calc(14px + env(safe-area-inset-bottom)); right: calc(14px + env(safe-area-inset-right)); }
+  /* Wedstrijd: veld rechts, stand en verslag links */
+  .live-box { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 14px; align-content: start; max-width: 860px; padding: 10px 14px 0; }
+  .live-box > * { grid-column: 1; }
+  .live-box > .live-competition, .live-box > .live-stadium { display: none; }
+  .live-box > .lp-wrap { grid-column: 2; grid-row: 1 / span 6; margin: 0; align-self: start; }
+  .live-box > .lp-momentum { grid-column: 1 / -1; order: 1; }
+  .live-box > .halftime-panel, .live-box > .modal-footer { grid-column: 1 / -1; order: 2; }
+  .live-scoreboard { padding: 8px 10px; } .live-score { font-size: 32px; min-width: 70px; } .live-clock-row { margin: 8px 0 6px; }
+  .live-feed { min-height: 60px; max-height: 96px; padding: 6px; } .lp-speed-btn, .lp-tab { min-height: 36px !important; font-size: 12px; }
+  .live-box .modal-footer { margin-top: 0; padding: 6px 0 10px; }
+}
+/* Labels met een eigen kleur, zoals 'Kampioen' en 'OPEN' */
+.badge[style*="background"] { padding: 2px 8px; border-radius: 6px; font-size: 13px; }

@@ -3,6 +3,7 @@ import { CONFIG } from './config.js';
 import { UTILS } from './utils.js';
 import { Engine } from './engine.js';
 import { YouthAcademyView } from './youthview.js';
+import { App } from './app.js';
 import { ACHIEVEMENTS } from './career.js';
 import { Cards } from './cards.js';
 import { STAFF_ROLES } from './staff.js';
@@ -13,7 +14,7 @@ const UI_startMode = () => (window.UI && window.UI.startMode) || 'easy';
 
 export const Views = {
     Welcome() {
-        const d=document.createElement('div'); d.className="card"; d.style.textAlign="center"; d.style.maxWidth="400px"; d.style.margin="100px auto";
+        const d=document.createElement('div'); d.className="card welcome-card";
         // Visuele upgrade: Een groot logo boven de titel
         const demoLogo = UTILS.getClubBadge("FC Start", 60);
         // Save-slots: andere carrières om verder te spelen, of een leeg slot voor een nieuw spel
@@ -29,7 +30,7 @@ export const Views = {
                        <span class="slot-empty">＋</span>
                        <span class="slot-text"><strong>Slot ${sl.slot}: leeg</strong><span class="muted">${sl.current ? 'Nieuw spel komt hier' : 'Kies dit slot voor een nieuw spel'}</span></span></button>`).join('')}
             </div></div>`;
-        d.innerHTML=`${demoLogo}<h1 style="margin-top:15px">${CONFIG.gameTitle}</h1><p class="muted">Start je carrière.</p>${slotHtml}<div style="margin:20px 0"><label style="display:block;margin-bottom:10px">Clubnaam</label><input type="text" id="inp-name" value="FC Breda" style="padding:10px;width:100%;border-radius:8px;border:1px solid #444;background:var(--bg-body);color:var(--text-main)"></div>
+        d.innerHTML=`${demoLogo}<h1 style="margin-top:15px">${CONFIG.gameTitle}</h1><p class="muted">Start je carrière.</p>${App.slotHtml('welcome')}${slotHtml}<div style="margin:20px 0"><label style="display:block;margin-bottom:10px">Clubnaam</label><input type="text" id="inp-name" value="FC Breda" maxlength="30" autocomplete="off" autocapitalize="words" enterkeyhint="done" style="padding:10px;width:100%;border-radius:8px;border:1px solid #444;background:var(--bg-body);color:var(--text-main)"></div>
             <div style="margin:0 0 25px"><label style="display:block;margin-bottom:10px">Moeilijkheid</label>
                 <div class="mode-picker">${Object.entries(CONFIG.difficulties).map(([k, m]) => `
                     <button type="button" class="mode-option ${(UI_startMode() === k) ? 'mode-active' : ''}" data-start-mode="${k}">
@@ -165,7 +166,7 @@ export const Views = {
         // ---------- 2. MELDINGEN (compact) ----------
         const alerts = [];
         const offersLen = S.incomingOffers.length;
-        if(offersLen > 0) alerts.push(`<div class="alert-row good" data-nav-tab="transfers">🚨 <span><strong>${offersLen} bod${offersLen > 1 ? 'en' : ''}</strong> op je spelers — bekijk de transfermarkt</span></div>`);
+        if(offersLen > 0) alerts.push(`<div class="alert-row good" data-nav-tab="transfers">🚨 <span><strong>${offersLen} ${offersLen > 1 ? 'biedingen' : 'bod'}</strong> op je spelers. Bekijk de transfermarkt</span></div>`);
         const pendingCount = (S.pendingSignings || []).length + (S.pendingSales || []).length;
         if(pendingCount > 0 && !Engine.isTransferWindowOpen()) alerts.push(`<div class="alert-row warn">⏳ <span><strong>${pendingCount} lopende transfer${pendingCount > 1 ? 's' : ''}</strong> — officieel zodra ${Engine.nextWindowLabel()} begint</span></div>`);
         if(c.budget < 0) alerts.push(`<div class="alert-row bad" data-nav-tab="finance">🔴 <span><strong>In de rode cijfers</strong> — rente, transferverbod en minder vertrouwen</span></div>`);
@@ -189,7 +190,7 @@ export const Views = {
         if(ya && ya.intake && ya.intake.n) alerts.push(`<div class="alert-row good" data-nav-tab="youth">🎓 <span><strong>Nieuwe lichting</strong>: ${ya.intake.n} jongens van 13${ya.intake.best === 'A' ? ', met een toptalent!' : ''}</span></div>`);
         const lastYear = ya && S.game.day >= 25 ? (S.youthAcademy || []).filter(p => p.age >= 19) : [];
         if(lastYear.length) alerts.push(`<div class="alert-row warn" data-nav-tab="youth">⏳ <span><strong>Bijna te oud voor de jeugd</strong>: ${lastYear.slice(0, 3).map(p => `${esc(p.name)} (${p.ovr})`).join(', ')}${lastYear.length > 3 ? ' …' : ''}</span></div>`);
-        if(Store.backupDue()) alerts.push(`<div class="alert-row warn alert-backup">💾 <span><strong>Bewaar een back-up.</strong> ${Store.browserMayForget() ? 'Deze browser kan je spel wissen als je een week niet speelt. Zet het spel ook op je beginscherm.' : 'Dan ben je je carrière niet kwijt als je browser wordt opgeschoond.'}</span>
+        if(Store.backupDue() && !App.installDue()) alerts.push(`<div class="alert-row warn alert-backup">💾 <span><strong>Bewaar een back-up.</strong> ${Store.browserMayForget() ? 'Deze browser kan je spel wissen als je een week niet speelt. Zet het spel ook op je beginscherm.' : 'Dan ben je je carrière niet kwijt als je browser wordt opgeschoond.'}</span>
             <span class="alert-actions"><button type="button" class="primary" data-backup>Bewaar</button><button type="button" class="secondary" data-backup-later>Later</button></span></div>`);
         const eu = Engine.getNextEuropeMatch();
         if(eu) {
@@ -239,7 +240,7 @@ export const Views = {
                 ${events ? `<div style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border)">${events}</div>` : ''}`;
         }
 
-        d.innerHTML = `<h2>Overzicht</h2>${hero}${alertsHtml}${tiles}<div class="card"><h3 style="margin:0">Laatste resultaat</h3>${resHTML}</div>`;
+        d.innerHTML = `<h2>Overzicht</h2>${hero}${App.slotHtml('dashboard', 'alert-list')}${alertsHtml}${tiles}<div class="card"><h3 style="margin:0">Laatste resultaat</h3>${resHTML}</div>`;
         return d;
     },
 
@@ -279,7 +280,7 @@ export const Views = {
         </div>`;
 
         // Lijst met spelers (Met Faces)
-        let listHtml = `<div class="card"><table><thead><tr><th>Sel</th><th>Speler</th><th>Pos</th><th>OVR</th><th>Potentie</th></tr></thead><tbody>`;
+        let listHtml = `<div class="card"><table><thead><tr><th>Sel</th><th>Speler</th><th class="hide-sm">Pos</th><th>OVR</th><th>Potentie</th></tr></thead><tbody>`;
         
         Store.state.team.forEach(p => {
             const isSel = t.selected.includes(p.id);
@@ -300,10 +301,10 @@ export const Views = {
                 <td>
                     <div class="club-row">
                         ${face}
-                        <div><strong>${p.flag || ''} ${p.name}</strong><br><span class="muted">${p.age} jr</span></div>
+                        <div><strong>${p.flag || ''} ${p.name}</strong><br><span class="muted">${p.age} jr<span class="only-sm"> · ${p.pos}</span></span></div>
                     </div>
                 </td>
-                <td><span class="pill">${p.pos}</span></td>
+                <td class="hide-sm"><span class="pill">${p.pos}</span></td>
                 <td><strong>${p.ovr}</strong></td>
                 <td>${pot}</td>
             </tr>`;
@@ -547,7 +548,7 @@ export const Views = {
             <span class="chip ${mode === 'list' ? 'active' : ''}" data-squad-view="list">☰ Lijst</span>
             <span class="chip ${mode === 'cards' ? 'active' : ''}" data-squad-view="cards">⭐ Kaarten</span></div>`;
         if(mode === 'cards') { d.innerHTML = `<h2>Jouw Selectie</h2>${toggle}${this._squadCards()}`; return d; }
-        let h=`<h2>Jouw Selectie</h2>${toggle}<div class="card"><table><thead><tr><th>Pos</th><th>Naam</th><th>OVR</th><th title="Aanval">AAN</th><th title="Verdediging">VER</th><th title="Snelheid">SNL</th><th>Status</th><th>Contract</th><th>Waarde</th><th>Actie</th></tr></thead><tbody>`;
+        let h=`<h2>Jouw Selectie</h2>${toggle}<div class="card"><table class="squad-table"><thead><tr><th>Pos</th><th>Naam</th><th>OVR</th><th title="Aanval">AAN</th><th title="Verdediging">VER</th><th title="Snelheid">SNL</th><th>Status</th><th>Contract</th><th>Waarde</th><th>Actie</th></tr></thead><tbody>`;
         
         const l = Store.state.lineup || {};
         const inLineup = new Set([l.gk, ...(l.def||[]), ...(l.mid||[]), ...(l.att||[])].filter(Boolean));
@@ -590,12 +591,12 @@ export const Views = {
                     </div>
                 </td>
                 <td style="${c};font-weight:bold">${p.ovr}<br>${Engine.condHtml(p, { noText: true })}</td>
-                <td class="muted" style="font-size:13px">${p.att || '-'}</td>
-                <td class="muted" style="font-size:13px">${p.def || '-'}</td>
-                <td class="muted" style="font-size:13px">${p.spd || '-'}</td>
-                <td>${status}<br>${Engine.condHtml(p)}</td>
+                <td class="muted hide-sm" style="font-size:13px">${p.att || '-'}</td>
+                <td class="muted hide-sm" style="font-size:13px">${p.def || '-'}</td>
+                <td class="muted hide-sm" style="font-size:13px">${p.spd || '-'}</td>
+                <td>${status}<span class="hide-sm"><br>${Engine.condHtml(p)}</span></td>
                 <td style="${conColor}">${conText}</td>
-                <td class="money">${UTILS.fmtMoney(p.value)}</td>
+                <td class="money"><span class="hide-sm">${UTILS.fmtMoney(p.value)}</span><span class="only-sm">${UTILS.fmtShort(p.value)}</span></td>
                 <td>${btnAction}</td>
             </tr>`;
         });
@@ -685,13 +686,13 @@ export const Views = {
             offersHtml += `<h3>📩 Binnenkomende Biedingen</h3><div class="card">`;
             Store.state.incomingOffers.forEach(o => { 
                 const clubBadge = UTILS.getClubBadge(o.club, 24);
-                offersHtml += `<div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px dashed var(--border); padding:10px 0;">
+                offersHtml += `<div class="offer-row">
                     <div>
                         <div class="club-row"><span class="muted">Van:</span> ${clubBadge} <strong>${o.club}</strong></div>
                         <div style="margin-top:4px"><span class="muted">Op:</span> <strong>${o.playerName}</strong></div>
                         <div style="margin-top:4px"><span class="muted">Bod:</span> <span style="color:#22c55e; font-weight:bold">${UTILS.fmtMoney(o.amount)}</span>${(pl => pl ? ` <span class="muted" style="font-size:12px">(waarde ${UTILS.fmtShort(pl.value)})</span>` : '')(Store.state.team.find(x => x.id === o.playerId))}</div>
                     </div>
-                    <div style="display:flex; gap:5px;"><button class="primary btn-acc" data-id="${o.id}">Bekijk</button><button class="danger btn-rej" data-id="${o.id}" >Afwijzen</button></div>
+                    <div class="offer-actions"><button class="primary btn-acc" data-id="${o.id}">Bekijk</button><button class="danger btn-rej" data-id="${o.id}">Afwijzen</button></div>
                 </div>`; 
             });
             offersHtml += `</div>`;
@@ -1042,14 +1043,14 @@ export const Views = {
                 const badge = UTILS.getClubBadge(s.club, 26);
                 rows += `<tr class="${isMe ? 'my-club' : ''}">
                     <td>${i+1}</td>
-                    <td><strong>${s.name}</strong></td>
-                    <td><div class="club-row">${badge} <span>${s.club}</span></div></td>
+                    <td><strong>${s.name}</strong><span class="only-sm muted"><br>${s.club}</span></td>
+                    <td class="hide-sm"><div class="club-row">${badge} <span>${s.club}</span></div></td>
                     <td><strong style="color:var(--accent)">${s.goals}</strong></td>
                 </tr>`;
             });
         }
 
-        d.innerHTML = `<h2>⚽ Topscorers</h2><div class="card">${c}<table><thead><tr><th>#</th><th>Speler</th><th>Club</th><th>Goals</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+        d.innerHTML = `<h2>⚽ Topscorers</h2><div class="card">${c}<table><thead><tr><th>#</th><th>Speler</th><th class="hide-sm">Club</th><th>Goals</th></tr></thead><tbody>${rows}</tbody></table></div>`;
         return d;
     },
 
@@ -1130,13 +1131,13 @@ export const Views = {
 
             rows += `<tr style="${rowStyle}">
                 <td class="muted">${day}</td>
-                <td><div class="club-row">${oppBadge} <span>${opp.name}</span></div></td>
-                <td>${locTag}</td>
+                <td><div class="club-row">${oppBadge} <span>${opp.name}<span class="only-sm muted"><br>${isHome ? 'thuis' : 'uit'}</span></span></div></td>
+                <td class="hide-sm">${locTag}</td>
                 <td>${resultCell}</td>
             </tr>`;
         });
 
-        h += `<div class="card"><table><thead><tr><th>Dag</th><th>Tegenstander</th><th>Waar</th><th>Uitslag</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+        h += `<div class="card"><table><thead><tr><th>Dag</th><th>Tegenstander</th><th class="hide-sm">Waar</th><th>Uitslag</th></tr></thead><tbody>${rows}</tbody></table></div>`;
         
         d.innerHTML = h; 
         return d; 
@@ -1166,12 +1167,12 @@ export const Views = {
                     <td>${h.teamName || '-'}</td>
                     <td>Divisie ${h.division}</td>
                     <td># ${h.rank}</td>
-                    <td>${h.points}</td>
+                    <td>${h.points}<span class="only-sm"> pt</span></td>
                     <td><span class="badge" style="background:${badgeColor}; color:#000">${h.result}</span>${h.objective === true ? ' ✅' : h.objective === false ? ' ❌' : ''}</td>
-                    <td><strong>${cupTxt}</strong>${h.europe ? `<br><span class="muted" style="font-size:11px">🇪🇺 ${h.europe}</span>` : ''}</td> 
+                    <td><span class="only-sm">Beker: </span><strong>${cupTxt}</strong>${h.europe ? `<br><span class="muted" style="font-size:11px">🇪🇺 ${h.europe}</span>` : ''}</td> 
                 </tr>`;
             });
-            content = `<div class="card"><table><thead><tr><th>Seizoen</th><th>Club</th><th>Divisie</th><th>Pos</th><th>Pt</th><th>Res</th><th>Beker</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+            content = `<div class="card"><table class="season-table"><thead><tr><th>Seizoen</th><th>Club</th><th>Divisie</th><th>Pos</th><th>Pt</th><th>Res</th><th>Beker</th></tr></thead><tbody>${rows}</tbody></table></div>`;
         }
         
         // --- MANAGERSPROFIEL & MIJLPALEN ---
@@ -1230,16 +1231,17 @@ export const Views = {
                 <button type="button" class="chip ${Store.state.ui.theme === 'light' ? 'active' : ''}" data-theme-set="light">Licht</button>
             </div>
         </div>
+        ${App.slotHtml('settings')}
         <div class="card">
             <h3>🧭 Tutorial & tips</h3>
             <p class="muted" style="font-size:13px">Korte uitleg bovenaan elk scherm en de checklist "Eerste stappen" op het overzicht.</p>
-            <label style="display:flex; align-items:center; gap:10px; cursor:pointer"><input type="checkbox" id="chk-tips" ${Store.state.tutorial && Store.state.tutorial.tips ? 'checked' : ''} onchange="if(!Store.state.tutorial) Store.state.tutorial={checklist:false,tips:true,visited:{},flags:{},tipsSeen:{}}; Store.state.tutorial.tips=this.checked; Store.save()"> Tips tonen</label>
+            <label class="switch-row" style="align-items:center"><input type="checkbox" id="chk-tips" ${Store.state.tutorial && Store.state.tutorial.tips ? 'checked' : ''} onchange="if(!Store.state.tutorial) Store.state.tutorial={checklist:false,tips:true,visited:{},flags:{},tipsSeen:{}}; Store.state.tutorial.tips=this.checked; Store.save()"> Tips tonen</label>
             <button class="secondary" style="margin-top:10px" onclick="Store.state.tutorial={checklist:true,tips:true,visited:{},flags:{},tipsSeen:{}}; Store.state.ui.currentTab='dashboard'; Store.save(); UI.render()">↺ Tutorial opnieuw starten</button>
         </div>
         <div class="card">
             <h3>⏸️ Rustbeslissingen</h3>
             <p class="muted" style="font-size:13px">Pauzeer je wedstrijden in de rust om je tactiek te wijzigen, een peptalk te geven of te wisselen.</p>
-            <label style="display:flex; align-items:center; gap:10px; cursor:pointer"><input type="checkbox" id="chk-halftime" ${Store.state.ui.halftimeChoices !== false ? 'checked' : ''} onchange="Store.state.ui.halftimeChoices=this.checked; Store.save()"> Aan</label>
+            <label class="switch-row" style="align-items:center"><input type="checkbox" id="chk-halftime" ${Store.state.ui.halftimeChoices !== false ? 'checked' : ''} onchange="Store.state.ui.halftimeChoices=this.checked; Store.save()"> Aan</label>
         </div>
 
         <div class="card">
@@ -1282,14 +1284,7 @@ export const Views = {
             <button class="danger" id="btn-reset">Reset carrière</button>
         </div>
 
-        <div class="card">
-            <h3>ℹ️ Over</h3>
-            <p class="muted" style="font-size:13px">
-                ${CONFIG.gameTitle} — versie ${CONFIG.version}<br>
-                Je spel wordt automatisch opgeslagen na elke actie.<br>
-                Installeer de game op je telefoon via "Toevoegen aan beginscherm" in je browser.
-            </p>
-        </div>`;
+        ${App.slotHtml('about')}`;
         return d;
     },
 

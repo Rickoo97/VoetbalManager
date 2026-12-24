@@ -1,4 +1,4 @@
-# ⚽ Online Voetbal Manager — v3.28
+# ⚽ Online Voetbal Manager — v3.29
 
 Een snelle, moderne voetbalmanagement-sim die volledig in de browser draait.
 Geen installatie, geen back-end: je speelt meteen, ook offline en op je telefoon als app.
@@ -78,7 +78,8 @@ Geen installatie, geen back-end: je speelt meteen, ook offline en op je telefoon
 * 20 mijlpalen, zoals *Derbyheld*, *Reuzendoder*, *Ongeslagen seizoen* en *Eigen kweek*.
 
 ### 📱 Overig
-* **PWA:** installeer het spel als app op je telefoon of computer; het werkt ook offline.
+* **App op je telefoon:** zet het spel op je beginscherm (het spel legt uit hoe). Het start meteen, ook met slecht of geen internet, en meldt zelf een nieuwe versie. De terugknop sluit eerst een melding en gaat dan naar Overzicht. Sluit je telefoon de app af in de rust, dan ga je daarna verder in dezelfde wedstrijd.
+* **Van Safari naar de app:** op een iPhone hebben die elk hun eigen opslag. Met *Kopieer mijn spel* en *Plak mijn spel* gaan al je carrières mee.
 * **Opslaan:** automatisch in je browser. Bewaar je spel als back-upbestand of save-code, om het veilig te stellen of op een ander apparaat verder te spelen. Het spel herinnert je er af en toe aan.
 * **Licht en donker thema.**
 
@@ -102,7 +103,9 @@ Open daarna `http://localhost:8000`.
 |---|---|
 | `index.html` | Pagina, menu en laden van de modules |
 | `style.css` | Opmaak, inclusief het mobiele ontwerp |
-| `sw.js` | Service worker voor offline spelen |
+| `sw.js` | Service worker: start vanaf de telefoon, offline spelen en nieuwe versies klaarzetten |
+| `manifest.json`, `icons/` | Naam, iconen, opstartbeelden (iPhone) en schermafbeeldingen (installeren op Android) |
+| `js/app.js` | Alles voor de app op je telefoon: installeren, carrière meenemen, updates, terugknop en toetsenbord |
 | `js/config.js` | Alle instellingen: versie, economie, sponsors, merken, moeilijkheid, derby's |
 | `js/engine.js` | De spelregels: wedstrijden, seizoen, transfers, training en financiën |
 | `js/career.js` | Bestuursdoelen, gebeurtenissen, derby's en mijlpalen |
@@ -125,6 +128,8 @@ Open daarna `http://localhost:8000`.
 | `fonts/` | Inter en Barlow Condensed (SIL Open Font License), lokaal voor offline gebruik |
 
 **Balans aanpassen?** De belangrijkste knoppen staan in `js/config.js`: `economy` (salarissen en rente), `sponsorSlots`, `boards`, `cupPrizes`, `difficulties`, `condition`, `transfers`, `youth` en `eventChance`.
+
+**Nieuwe versie uitbrengen?** Verhoog het nummer in `js/config.js`, `index.html` en `sw.js`. Spelers krijgen hem dan bij hun volgende start. Vergeet je het nummer, dan vindt het spel de wijziging ook, maar een start later.
 
 **Nieuw JavaScript-bestand of lettertype?** Voeg het ook toe aan de lijst in `sw.js`, anders werkt het niet offline.
 

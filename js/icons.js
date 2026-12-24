@@ -4,6 +4,8 @@
 // Vlaggen en onbekende emoji blijven staan. Gegenereerd uit @tabler/icons@3.
 
 export const ICON_PATHS = {
+"device-mobile": "<path d=\"M6 5a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-14\" /> <path d=\"M11 4h2\" /> <path d=\"M12 17v.01\" />",
+"share-2": "<path d=\"M8 9h-1a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-8a2 2 0 0 0 -2 -2h-1\" /> <path d=\"M12 14v-11\" /> <path d=\"M9 6l3 -3l3 3\" />",
 "star": "<path d=\"M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873l-6.158 -3.245\" />",
 "trophy": "<path d=\"M8 21l8 0\" /> <path d=\"M12 17l0 4\" /> <path d=\"M7 4l10 0\" /> <path d=\"M17 4v8a5 5 0 0 1 -10 0v-8\" /> <path d=\"M3 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0\" /> <path d=\"M17 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0\" />",
 "circle-check": "<path d=\"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0\" /> <path d=\"M9 12l2 2l4 -4\" />",
@@ -108,6 +110,10 @@ export const ICON_PATHS = {
 
 // emoji -> [icoonnaam, kleur ('' = tekstkleur erven)]
 export const EMOJI_ICONS = {
+"📱": [
+"device-mobile",
+""
+],
 "🌟": [
 "star",
 "amber"

@@ -1422,18 +1422,51 @@ processMatchday(opts = {}) {
         // Rust: toon de eerste helft live en wacht op de keuzes van de speler
         if(this._pendingMatch) {
             this._pendingReport = report;
-            const pm = this._pendingMatch;
-            const iAmHome = pm.h.id === Store.state.club.id;
-            UI.showLiveMatch({ home: pm.h.name, away: pm.a.name, score: pm.first.score, events: pm.first.events, note: '', flow: pm.first.flow, day: Store.state.game.day }, {
-                competition: UTILS.getLeagueName(Store.state.club.division),
-                stadium: this.getStadiumName(iAmHome ? null : pm.h.name),
-                led: this.getLedNames(iAmHome),
-                ...this.getLiveMeta(pm.h, pm.a, iAmHome),
-                halftime: { resolve: (choice) => this.finishPlayerMatch(choice), info: this.getHalftimeInfo() }
-            });
+            this._showPendingMatch();
             return;
         }
         this._finishMatchday(report);
+    },
+
+    // Toon de eerste helft live; `resume` = meteen naar de rust (de app was tussendoor afgesloten)
+    _showPendingMatch(resume = false) {
+        const pm = this._pendingMatch;
+        const iAmHome = pm.h.id === Store.state.club.id;
+        UI.showLiveMatch({ home: pm.h.name, away: pm.a.name, score: pm.first.score, events: pm.first.events, note: '', flow: pm.first.flow, day: Store.state.game.day }, {
+            competition: UTILS.getLeagueName(Store.state.club.division),
+            stadium: this.getStadiumName(iAmHome ? null : pm.h.name),
+            led: this.getLedNames(iAmHome),
+            ...this.getLiveMeta(pm.h, pm.a, iAmHome),
+            halftime: { resolve: (choice) => this.finishPlayerMatch(choice), info: this.getHalftimeInfo() },
+            resume
+        });
+    },
+
+    // Een telefoon sluit een app op de achtergrond soms af. Midden in een wedstrijd slaan we het spel niet
+    // op, dus bewaren we de stand apart; bij het openen ga je verder in de rust van dezelfde wedstrijd.
+    keepHalftime() {
+        const pm = this._pendingMatch;
+        if(!pm) return;
+        try {
+            localStorage.setItem(Store.halftimeKey(), JSON.stringify({ version: CONFIG.version, state: Store.state, h: pm.h.id, a: pm.a.id, first: pm.first, report: this._pendingReport }));
+        } catch(e) { /* opslag vol: dan begint de wedstrijd straks opnieuw */ }
+    },
+    resumeHalftime() {
+        const raw = localStorage.getItem(Store.halftimeKey());
+        if(!raw) return;
+        localStorage.removeItem(Store.halftimeKey());
+        try {
+            const x = JSON.parse(raw), now = Store.state;
+            if(x.version !== CONFIG.version || x.state.club.id !== now.club.id || x.state.game.season !== now.game.season || x.state.game.day !== now.game.day) return;
+            const teams = x.state.competitions[x.state.club.division], h = teams.find(t => t.id === x.h), a = teams.find(t => t.id === x.a);
+            if(!h || !a) return;
+            Store.state = x.state;
+            this._pendingMatch = { h, a, first: x.first };
+            this._pendingReport = x.report;
+            this._interactive = true;
+            UI.render();
+            this._showPendingMatch(true);
+        } catch(e) { /* onleesbaar: speel de ronde gewoon opnieuw */ }
     },
 
     // Tweede deel van de speelronde (na alle wedstrijden)
@@ -1891,6 +1924,7 @@ simulateRound(divNr, report) {
         // 5. Rest van de speelronde
         const report = this._pendingReport; this._pendingReport = null;
         this._interactive = false;
+        localStorage.removeItem(Store.halftimeKey());
         this._finishMatchday(report, true);
         return entry;
     },
