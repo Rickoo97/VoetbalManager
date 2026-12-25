@@ -8,6 +8,7 @@ import { ACHIEVEMENTS } from './career.js';
 import { Cards } from './cards.js';
 import { STAFF_ROLES } from './staff.js';
 import { Buildings } from './buildings.js';
+import { ClubColors } from './clubcolors.js';
 
 // Gekozen modus op het startscherm (standaard: makkelijk)
 const UI_startMode = () => (window.UI && window.UI.startMode) || 'easy'; 
@@ -16,21 +17,22 @@ export const Views = {
     Welcome() {
         const d=document.createElement('div'); d.className="card welcome-card";
         // Visuele upgrade: Een groot logo boven de titel
-        const demoLogo = UTILS.getClubBadge("FC Start", 60);
+        const colors = ClubColors.startHtml();
         // Save-slots: andere carrières om verder te spelen, of een leeg slot voor een nieuw spel
         const slots = Store.getSlotSummaries();
         const slotHtml = `<div style="margin:24px 0 8px; text-align:left">
             <label style="display:block;margin-bottom:8px; text-align:center">Save-slot</label>
             <div class="slot-list">${slots.map(sl => sl.info
                 ? `<button type="button" class="slot-item" data-load-slot="${sl.slot}">
-                       ${UTILS.getClubBadge(sl.info.club, 32)}
+                       ${UTILS.getClubBadge(sl.info.club, 32, sl.info.colors)}
                        <span class="slot-text"><strong>Slot ${sl.slot}: ${UTILS.escapeHtml(sl.info.club)}</strong><span class="muted">Seizoen ${sl.info.season} · ${sl.info.unemployed ? 'werkloos' : UTILS.getLeagueShort(sl.info.division)} · week ${sl.info.day}</span></span>
                        <span class="slot-action">Verder ▶</span></button>`
                 : `<button type="button" class="slot-item ${sl.current ? 'slot-current' : ''}" data-pick-slot="${sl.slot}">
                        <span class="slot-empty">＋</span>
                        <span class="slot-text"><strong>Slot ${sl.slot}: leeg</strong><span class="muted">${sl.current ? 'Nieuw spel komt hier' : 'Kies dit slot voor een nieuw spel'}</span></span></button>`).join('')}
             </div></div>`;
-        d.innerHTML=`${demoLogo}<h1 style="margin-top:15px">${CONFIG.gameTitle}</h1><p class="muted">Start je carrière.</p>${App.slotHtml('welcome')}${slotHtml}<div style="margin:20px 0"><label style="display:block;margin-bottom:10px">Clubnaam</label><input type="text" id="inp-name" value="FC Breda" maxlength="30" autocomplete="off" autocapitalize="words" enterkeyhint="done" style="padding:10px;width:100%;border-radius:8px;border:1px solid #444;background:var(--bg-body);color:var(--text-main)"></div>
+        d.innerHTML=`<div data-cc-badge>${UTILS.getClubBadge(ClubColors.draft.name, 60, ClubColors.draft)}</div><h1 style="margin-top:15px">${CONFIG.gameTitle}</h1><p class="muted">Start je carrière.</p>${App.slotHtml('welcome')}${slotHtml}<div style="margin:20px 0"><label style="display:block;margin-bottom:10px">Clubnaam</label><input type="text" id="inp-name" value="${UTILS.escapeHtml(ClubColors.draft.typed)}" maxlength="30" autocomplete="off" autocapitalize="words" enterkeyhint="done" style="padding:10px;width:100%;border-radius:8px;border:1px solid #444;background:var(--bg-body);color:var(--text-main)"></div>
+            <div style="margin:0 0 25px"><label style="display:block;margin-bottom:10px">Clubkleuren</label>${colors}</div>
             <div style="margin:0 0 25px"><label style="display:block;margin-bottom:10px">Moeilijkheid</label>
                 <div class="mode-picker">${Object.entries(CONFIG.difficulties).map(([k, m]) => `
                     <button type="button" class="mode-option ${(UI_startMode() === k) ? 'mode-active' : ''}" data-start-mode="${k}">
@@ -331,7 +333,7 @@ export const Views = {
                 <div style="flex:1; min-width:0">
                     <strong style="font-size:16px">${esc(current.name)}</strong>
                     <span class="badge" style="margin-left:6px">${Engine.tierLabel(current.tier)}</span><br>
-                    <span style="color:var(--accent); font-weight:bold">${UTILS.fmtMoney(current.amount)}</span> / week
+                    <span style="color:var(--accent-text); font-weight:bold">${UTILS.fmtMoney(current.amount)}</span> / week
                     ${perf ? `<span class="muted" style="font-size:12px"> + ${UTILS.fmtMoney(current.winBonus)}/winst</span>` : ''}
                     <span class="muted" style="font-size:12px"> • nog ${current.weeksLeft} wk • ${perf ? 'prestatiecontract' : 'vast contract'}</span>
                     <div class="muted" style="font-size:11px; margin-top:4px">Tevredenheid ${sat}/100 ${sat >= 65 ? '— wil verlengen' : sat < 40 ? '— dreigt te vertrekken' : ''}</div>
@@ -391,6 +393,7 @@ export const Views = {
             </div>
             <div style="text-align:center; margin-top:8px">🏟️ <strong>${esc(Engine.getStadiumName())}</strong></div>
             <div class="muted" style="text-align:center; font-size:12px; margin-top:4px">Sponsorinkomsten: ±${UTILS.fmtMoney(weekly)} per week</div>
+            <div style="text-align:center; margin-top:12px"><button type="button" class="secondary" data-club-colors>🎨 Clubkleuren aanpassen</button></div>
         </div>
         <p class="muted" style="font-size:12px">Kies per aanbod een <strong>vast</strong> contract (zekerheid) of een <strong>prestatiecontract</strong> (lager vast bedrag + bonussen bij winst, promotie en bekerwinst). Tevreden sponsors willen verlengen met opslag; twee merken uit dezelfde branche gaan niet samen.</p>`;
 
@@ -872,10 +875,9 @@ export const Views = {
         const divFactor = 6 - div;
 
         // Tekeningen in clubkleuren; overdag in het lichte thema, 's avonds in het donkere
-        const colors = Engine.getClubColors(Store.state.club.name);
-        // Zelfde regel als de rest van de app: bij een (bijna) zwarte of witte hoofdkleur gaat de tweede kleur voor
-        const accent = document.documentElement.style.getPropertyValue('--club-main').trim() || colors.main;
-        const sceneCtx = { main: accent, sec: accent === colors.main ? colors.sec : colors.main, name: Engine.getStadiumName(), night: Store.state.ui.theme !== 'light' };
+        const light = Store.state.ui.theme === 'light';
+        const { accent, other } = UTILS.clubAccent(UTILS.clubColors(Store.state.club.name), light);
+        const sceneCtx = { main: accent, sec: other, name: Engine.getStadiumName(), night: !light };
         // Net geüpgraded? Dan speelt één keer de bouwanimatie (gezet door Engine.upgradeFacility)
         const built = window.UI ? window.UI.builtFacility : null;
         if(built) window.UI.builtFacility = null;
@@ -890,7 +892,7 @@ export const Views = {
         // Eén regel: label + huidige waarde + (indien niet max) pijl naar volgend niveau
         const impactRow = (label, currentStr, nextStr) => {
             const nextHtml = nextStr !== null
-                ? `<span class="impact-arrow">→</span> <strong style="color:var(--accent)">${nextStr}</strong>`
+                ? `<span class="impact-arrow">→</span> <strong style="color:var(--accent-text)">${nextStr}</strong>`
                 : `<span class="muted" style="font-size:11px">max</span>`;
             return `<div class="impact-row"><span class="muted">${label}</span><div>${currentStr} ${nextHtml}</div></div>`;
         };
@@ -1045,7 +1047,7 @@ export const Views = {
                     <td>${i+1}</td>
                     <td><strong>${s.name}</strong><span class="only-sm muted"><br>${s.club}</span></td>
                     <td class="hide-sm"><div class="club-row">${badge} <span>${s.club}</span></div></td>
-                    <td><strong style="color:var(--accent)">${s.goals}</strong></td>
+                    <td><strong style="color:var(--accent-text)">${s.goals}</strong></td>
                 </tr>`;
             });
         }
@@ -1078,7 +1080,7 @@ export const Views = {
                 <h3 style="font-size:14px">Laatste wedstrijd</h3>
                 <div style="display:flex; justify-content:space-between; align-items:center; font-weight:bold; margin-bottom:5px;">
                     <div class="club-row" style="width:40%">${homeBadge} ${last.home}</div>
-                    <span style="font-size:18px; color:var(--accent)">${last.score[0]}-${last.score[1]}</span>
+                    <span style="font-size:18px; color:var(--accent-text)">${last.score[0]}-${last.score[1]}</span>
                     <div class="club-row" style="width:40%; justify-content:flex-end">${last.away} ${awayBadge}</div>
                 </div>
                 <div style="line-height:1.6">${details || "<span class='muted' style='font-size:11px'>Geen hoogtepunten.</span>"}</div>
@@ -1126,7 +1128,7 @@ export const Views = {
                 }
             } else if(day === currentDay) {
                 rowStyle = "background:rgba(34,197,94,0.08); border-left:3px solid var(--accent)";
-                resultCell = `<span style="color:var(--accent); font-weight:bold">▶ Volgende</span>`;
+                resultCell = `<span style="color:var(--accent-text); font-weight:bold">▶ Volgende</span>`;
             }
 
             rows += `<tr style="${rowStyle}">
@@ -1249,7 +1251,7 @@ export const Views = {
             <p class="muted" style="font-size:13px">Je kunt drie carrières naast elkaar spelen. Je huidige spel wordt automatisch bewaard als je wisselt.</p>
             <div class="slot-list">${Store.getSlotSummaries().map(sl => `
                 <div class="slot-item ${sl.current ? 'slot-current' : ''}" style="cursor:default">
-                    ${sl.info ? UTILS.getClubBadge(sl.info.club, 32) : '<span class="slot-empty">＋</span>'}
+                    ${sl.info ? UTILS.getClubBadge(sl.info.club, 32, sl.info.colors) : '<span class="slot-empty">＋</span>'}
                     <span class="slot-text"><strong>Slot ${sl.slot}${sl.info ? ': ' + UTILS.escapeHtml(sl.info.club) : ': leeg'}${sl.current ? ' (huidig)' : ''}</strong>
                         <span class="muted">${sl.info ? `Seizoen ${sl.info.season} · ${sl.info.unemployed ? 'werkloos' : UTILS.getLeagueShort(sl.info.division)} · week ${sl.info.day}` : 'Nog geen spel'}</span></span>
                     ${sl.current ? '' : `<span style="display:flex; gap:6px">

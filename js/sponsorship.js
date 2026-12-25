@@ -365,22 +365,13 @@ export const SponsorMethods = {
     // ------------------------------------------------------------------
     // VISUALS
     // ------------------------------------------------------------------
-    getClubColors(name) {
-        const colors = ['#ef4444', '#3b82f6', '#22c55e', '#eab308', '#1f2937', '#a855f7', '#f97316', '#f3f4f6', '#06b6d4'];
-        const hash = UTILS.hashString(name || 'Club');
-        return { main: colors[hash % colors.length], sec: colors[(hash + 1) % colors.length] };
-    },
+    _textOn(bg) { return UTILS.lum(bg) > 0.3 ? '#111827' : '#ffffff'; },
 
-    _textOn(bg) {
-        const light = ['#eab308', '#f3f4f6', '#22c55e', '#06b6d4', '#f97316'];
-        return light.includes(bg) ? '#111827' : '#ffffff';
-    },
-
-    // Tenue als SVG: side = 'front' of 'back'
+    // Tenue als SVG: side = 'front' of 'back'. opts.club en opts.colors: voorbeeld van een nieuwe club, nog zonder sponsors
     renderKit(side = 'front', opts = {}) {
-        const c = Store.state.club;
-        const { main, sec } = this.getClubColors(c.name);
-        const shirt = this.getSponsor('shirt'), sleeve = this.getSponsor('sleeve'), back = this.getSponsor('back');
+        const c = { name: opts.club || Store.state.club.name };
+        const { main, sec } = opts.colors || UTILS.clubColors(c.name);
+        const [shirt, sleeve, back] = opts.club ? [] : ['shirt', 'sleeve', 'back'].map(t => this.getSponsor(t));
         const raw = (s) => String((s && (s.brand || s.name)) || '').toUpperCase();
         const fit = (txt, w, max) => Math.max(5, Math.min(max, Math.floor(w / Math.max(1, txt.length) * 1.75)));
         // Lange namen over twee regels (op een spatie), zodat ze niet worden afgekapt
@@ -400,12 +391,12 @@ export const SponsorMethods = {
         const body = side === 'front'
             ? 'M50 12 L30 22 L6 50 L26 70 L38 60 L38 160 L122 160 L122 60 L134 70 L154 50 L130 22 L110 12 Q80 30 50 12 Z'
             : 'M50 12 L30 22 L6 50 L26 70 L38 60 L38 160 L122 160 L122 60 L134 70 L154 50 L130 22 L110 12 Q80 20 50 12 Z';
-        let inner = `<path d="${body}" fill="${main}" stroke="#0f172a" stroke-width="1.5"/>
-            <path d="M6 50 L26 70 L38 60 L30 22 Z" fill="${sec}" opacity="0.9"/><path d="M154 50 L134 70 L122 60 L130 22 Z" fill="${sec}" opacity="0.9"/>`;
+        let inner = `<path d="${body}" fill="${main}" stroke="${Math.min(UTILS.lum(main), UTILS.lum(sec)) < 0.05 ? '#64748b' : '#0f172a'}" stroke-width="1.5"/>
+            <path d="M6 50 L26 70 L38 60 L30 22 Z" fill="${sec}"/><path d="M154 50 L134 70 L122 60 L130 22 Z" fill="${sec}"/>`;
         if(side === 'front') {
             if(shirt) {
                 inner += `<rect x="44" y="68" width="72" height="28" rx="3" fill="#ffffff"/>` + textBlock(raw(shirt), 80, 82, 66, 12, 12, '#0f172a');
-            } else {
+            } else if(!opts.club) {
                 inner += `<rect x="46" y="70" width="68" height="24" rx="3" fill="none" stroke="#ffffff" stroke-dasharray="4 3" opacity="0.7"/>
                     <text x="80" y="86" text-anchor="middle" font-size="9" fill="${this._textOn(main)}" opacity="0.8" font-family="sans-serif">vrij</text>`;
             }
@@ -413,7 +404,7 @@ export const SponsorMethods = {
                 const t = raw(sleeve).split(' ')[0]; // op de mouw past alleen het eerste woord
                 inner += `<g transform="rotate(-42 22 52)"><rect x="7" y="46" width="30" height="12" rx="2" fill="#ffffff"/>` + textBlock(t, 22, 52, 28, 7, 99, '#0f172a', 400) + `</g>`;
             }
-            inner += `<text x="80" y="40" text-anchor="middle" font-size="10" fill="${this._textOn(main)}" font-family="sans-serif">${esc(String(c.name).slice(0, 18))}</text>`;
+            inner += `<text x="80" y="40" text-anchor="middle" font-size="${fit(c.name, 80, 10)}" fill="${this._textOn(main)}" font-family="sans-serif">${esc(c.name)}</text>`;
         } else {
             const nr = opts.number || 9;
             const nm = esc(String(opts.name || 'Speler').toUpperCase().slice(0, 12));

@@ -6,6 +6,7 @@ import { CONFIG } from './config.js';
 import { MatchView, SPEEDS } from './matchview.js';
 import { Tutorial } from './tutorial.js';
 import { App } from './app.js';
+import { ClubColors } from './clubcolors.js';
 
 export const UI = {
     elements: {},
@@ -16,6 +17,7 @@ export const UI = {
         this.elements.app = document.getElementById("view");
         // We luisteren op de body, zodat we alle dynamische knoppen ook vangen
         document.body.addEventListener('click', (e) => this.handleClicks(e));
+        document.body.addEventListener('input', (e) => ClubColors.handleInput(e.target));
         this.initLineupDrag();
         this.render();
 
@@ -33,7 +35,7 @@ export const UI = {
 
     handleClicks(e) {
         const t = e.target;
-        if(Tutorial.handleClick(t) || App.handleClick(t)) return;
+        if(Tutorial.handleClick(t) || App.handleClick(t) || ClubColors.handleClick(t)) return;
 
         // --- GLOBAL BUTTONS (ID Check met closest voor veiligheid) ---
         const playBtn = t.closest('#btn-continue, [data-play-match]');
@@ -61,7 +63,7 @@ export const UI = {
             return;
         }
         if(t.closest('[data-backup-later]')) { Store.snoozeBackup(); this.render(); return; }
-        if(t.closest('#btn-start')) { Store.startGame(document.getElementById("inp-name").value, this.startMode || 'easy'); return; }
+        if(t.closest('#btn-start')) { Store.startGame(document.getElementById("inp-name").value, this.startMode || 'easy', ClubColors.choice()); return; }
         const loadSlot = t.closest('[data-load-slot]');
         if(loadSlot) { Store.switchSlot(parseInt(loadSlot.dataset.loadSlot, 10)); return; }
         const pickSlot = t.closest('[data-pick-slot]');
@@ -660,7 +662,7 @@ export const UI = {
 
             const effHtml = outOfPos 
                 ? `<span style="color:#f97316">${eff}</span> <span class="muted" style="font-size:10px">(van ${p.ovr})</span>` 
-                : `<strong style="color:var(--accent)">${eff}</strong>`;
+                : `<strong style="color:var(--accent-text)">${eff}</strong>`;
 
             const disabled = !available ? 'style="opacity:0.45; pointer-events:none"' : '';
             rowsHtml += `
@@ -707,35 +709,28 @@ export const UI = {
         this.applyClubTheme();
     },
 
-    // Clubkleuren als accentkleur van de hele app (knoppen, menu, header, live-score).
-    // Te donkere of te lichte kleuren worden vervangen door de tweede clubkleur,
-    // en de tekstkleur op een accentvlak wordt gekozen op basis van contrast.
+    // Clubkleuren als accentkleur van de hele app (knoppen, menu, header, live-score), zie UTILS.clubAccent.
+    // De tekstkleur op een accentvlak wordt gekozen op basis van contrast.
     applyClubTheme() {
         const root = document.documentElement.style;
         const light = Store.state.ui.theme === 'light';
         const hasClub = Store.state.ui.currentTab !== 'welcome' && Store.state.team && Store.state.team.length > 0 && !(Store.state.manager && Store.state.manager.unemployed);
         const toRgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
         const toHex = ([r, g, b]) => '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
-        const lum = h => { const [r, g, b] = toRgb(h).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
         const mix = (h, target, amt) => { const a = toRgb(h), b = toRgb(target); return toHex(a.map((v, i) => v + (b[i] - v) * amt)); };
-        const usable = h => { const L = lum(h); return L > 0.06 && L < 0.8; }; // niet bijna zwart of wit
 
-        let main = '#22c55e', sec = '#1e293b';
-        if(hasClub) {
-            const c = Engine.getClubColors(Store.state.club.name);
-            main = c.main; sec = c.sec;
-        }
-        const accent = usable(main) ? main : (usable(sec) ? sec : '#22c55e');
-        const L = lum(accent);
+        const colors = hasClub ? UTILS.clubColors(Store.state.club.name) : { main: '#22c55e', sec: '#1e293b' };
+        const { accent } = UTILS.clubAccent(colors, light);
+        const L = UTILS.lum(accent);
         root.setProperty('--accent', accent);
         root.setProperty('--accent-hover', mix(accent, '#000000', 0.15));
         root.setProperty('--accent-contrast', L > 0.35 ? '#0b1220' : '#ffffff');
         // Accent als tekst: op een lichte achtergrond donkerder, op een donkere achtergrond lichter maken
-        root.setProperty('--accent-text', light ? (L > 0.25 ? mix(accent, '#000000', 0.4) : accent) : (L < 0.12 ? mix(accent, '#ffffff', 0.35) : accent));
+        root.setProperty('--accent-text', light ? (L > 0.25 ? mix(accent, '#000000', 0.4) : accent) : (L < 0.2 ? mix(accent, '#ffffff', 0.35) : accent));
         const [r, g, b] = toRgb(accent);
         root.setProperty('--accent-soft', `rgba(${r},${g},${b},0.14)`);
         root.setProperty('--club-main', accent);
-        root.setProperty('--club-sec', sec);
+        root.setProperty('--club-sec', colors.sec);
         const meta = document.querySelector('meta[name="theme-color"]');
         if(meta) meta.setAttribute('content', light ? '#ffffff' : '#0f172a');
     },

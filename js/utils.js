@@ -6,6 +6,8 @@ const dots = (n) => {
     return `${n < 0 ? '-' : ''}${whole.replace(/\B(?=(\d{3})+$)/g, '.')}${rest ? ',' + rest : ''}`;
 };
 
+const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+
 export const UTILS = {
     rid: () => Math.random().toString(36).slice(2, 10),
     rand: (min, max) => Math.floor(Math.random() * (max - min + 1)) + min,
@@ -43,32 +45,69 @@ export const UTILS = {
         return Math.abs(hash);
     },
 
-    // 2. Club Badge Generator (HTML String)
-    getClubBadge: (name, size = 30) => {
-        const hash = UTILS.hashString(name);
-        // Palette van 'echte' voetbal kleuren (Rood, Blauw, Groen, Geel, Zwart, Paars, Oranje, Wit, Lichtblauw)
+    // Clubkleuren die vast bij een naam horen: rood, blauw, groen, geel, zwart, paars, oranje, wit, lichtblauw
+    autoColors(name) {
         const colors = ['#ef4444', '#3b82f6', '#22c55e', '#eab308', '#1f2937', '#a855f7', '#f97316', '#f3f4f6', '#06b6d4'];
-        
-        const mainColor = colors[hash % colors.length];
-        const secColor = colors[(hash + 1) % colors.length];
+        const hash = UTILS.hashString(name || 'Club');
+        return { main: colors[hash % colors.length], sec: colors[(hash + 1) % colors.length] };
+    },
+
+    // De kleuren van een club: zelf gekozen (js/clubcolors.js) of anders die bij de naam. De keuze staat per
+    // clubnaam in de save, zodat je oude club zijn kleuren houdt als je van baan wisselt.
+    clubColors(name, chosen = window.Store?.state.clubColors) {
+        const c = chosen?.[name], ok = h => /^#[0-9a-f]{6}$/i.test(h);
+        return c && ok(c.main) && ok(c.sec) ? { main: c.main, sec: c.sec } : UTILS.autoColors(name);
+    },
+
+    // Clubkleur voor knoppen, menu en stadion, plus de andere clubkleur erbij. Zwart en wit vallen weg tegen
+    // de achtergrond: dan gaat de tweede kleur voor. Donkere kleuren worden in het donkere thema iets lichter.
+    clubAccent({ main, sec }, light) {
+        const spread = h => { const c = rgb(h); return Math.max(...c) - Math.min(...c); };
+        const pick = [main, sec].find(h => spread(h) >= 40 || (UTILS.lum(h) > 0.06 && UTILS.lum(h) < 0.8));
+        if(pick) return { accent: UTILS.readable(pick, light), other: pick === main ? sec : main };
+        const [dark, bright] = UTILS.lum(main) < UTILS.lum(sec) ? [main, sec] : [sec, main];
+        return light ? { accent: '#1f2937', other: bright } : { accent: '#e5e7eb', other: dark };
+    },
+
+    // Helderheid van een kleur, van 0 (zwart) tot 1 (wit)
+    lum(hex) {
+        const [r, g, b] = rgb(hex).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    },
+
+    // Dezelfde kleur, maar zo nodig lichter (donker thema) of donkerder (licht thema), zodat hij opvalt op de achtergrond
+    readable(hex, light) {
+        const fits = h => light ? UTILS.lum(h) <= 0.6 : UTILS.lum(h) >= 0.15;
+        if(fits(hex)) return hex;
+        const c = rgb(hex).map(v => v / 255), hi = Math.max(...c), lo = Math.min(...c), d = hi - lo;
+        const sat = d && d / (1 - Math.abs(hi + lo - 1));
+        const hue = !d ? 0 : hi === c[0] ? (c[1] - c[2]) / d + 6 : hi === c[1] ? (c[2] - c[0]) / d + 2 : (c[0] - c[1]) / d + 4;
+        let l = (hi + lo) / 2, out;
+        do {
+            l += light ? -0.02 : 0.02;
+            out = '#' + [0, 8, 4].map(n => {
+                const k = (n + hue * 2) % 12, v = l - sat * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+                return Math.round(v * 255).toString(16).padStart(2, '0');
+            }).join('');
+        } while(!fits(out));
+        return out;
+    },
+
+    // 2. Club Badge Generator (HTML String)
+    getClubBadge: (name, size = 30, { main, sec } = UTILS.clubColors(name)) => {
         const letter = name.substring(0, 1).toUpperCase();
+        const onWhite = Math.max(UTILS.lum(main), UTILS.lum(sec)) > 0.7; // dan krijgt de witte letter een donkere rand
 
         return `
-        <div class="club-badge" style="
+        <div class="club-badge${onWhite ? ' on-white' : ''}" style="
             width:${size}px; height:${size}px; 
-            background: linear-gradient(135deg, ${mainColor} 50%, ${secColor} 50%);
+            background: linear-gradient(135deg, ${main} 50%, ${sec} 50%);
             font-size:${size * 0.6}px;">
             ${letter}
         </div>`;
     },
 
     // 3. Speler Face Generator (Simpele Avatar)
-    // Hoofdkleur van een club (zelfde palet als Engine.getClubColors / het tenue)
-    clubMainColor(name) {
-        const colors = ['#ef4444', '#3b82f6', '#22c55e', '#eab308', '#1f2937', '#a855f7', '#f97316', '#f3f4f6', '#06b6d4'];
-        return colors[UTILS.hashString(name || 'Club') % colors.length];
-    },
-
     // Getekende avatar per speler (SVG). Vast uiterlijk op basis van het speler-id:
     // huidskleur, kapsel, haarkleur, baard, wenkbrauwen, ogen en mond. Oudere spelers
     // worden grijzer of kaler. opts.shirt = shirtkleur (clubkleur), opts.age = leeftijd.
@@ -77,7 +116,7 @@ export const UTILS = {
         const isObj = idOrPlayer && typeof idOrPlayer === 'object';
         const id = String(isObj ? idOrPlayer.id : idOrPlayer);
         const age = opts.age ?? (isObj ? idOrPlayer.age : 25);
-        const shirt = opts.shirt || (opts.club ? UTILS.clubMainColor(opts.club) : '#475569');
+        const shirt = opts.shirt || (opts.club ? UTILS.clubColors(opts.club).main : '#475569');
         const h = (salt) => UTILS.hashString(id + salt);
         const pick = (arr, salt) => arr[h(salt) % arr.length];
 

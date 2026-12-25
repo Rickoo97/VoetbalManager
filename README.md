@@ -1,4 +1,4 @@
-# ⚽ Online Voetbal Manager — v3.29
+# ⚽ Online Voetbal Manager — v3.30
 
 Een snelle, moderne voetbalmanagement-sim die volledig in de browser draait.
 Geen installatie, geen back-end: je speelt meteen, ook offline en op je telefoon als app.
@@ -69,6 +69,7 @@ Geen installatie, geen back-end: je speelt meteen, ook offline en op je telefoon
 * Tevreden sponsors verlengen met opslag; ontevreden sponsors vertrekken.
 
 ### 🏗️ Clubontwikkeling
+* **Clubkleuren:** kies bij een nieuw spel een hoofdkleur en een tweede kleur, met meteen een voorbeeld van je shirt en logo. Aanpassen kan later bij *Sponsors*. Je ziet ze terug in de hele app, op het veld en in je stadion. Kies je niets, dan horen de kleuren bij je clubnaam.
 * **Zie je club groeien:** je stadion, trainingscomplex en medisch gebouw zijn getekend in je clubkleuren, elk met 8 bouwfases: van dorpsveld tot topstadion. Bij een upgrade zie je het nieuwe deel verrijzen.
 * **Faciliteiten:** stadion (meer recette, een duurdere stadionnaam, meer reclameborden), trainingscomplex (meer groei, betere jeugd) en medische staf (minder en kortere blessures).
 * **Jeugdacademie (vanaf trainingsniveau 3):** elke zomer 4 tot 6 jongens van 13 en een paar scoutreizen per seizoen. Kies per talent een training en geef drie van hen extra aandacht: ze groeien tijdens het seizoen. Een contract mag vanaf 16 jaar, op hun 20e vertrekken ze.
@@ -110,6 +111,7 @@ Open daarna `http://localhost:8000`.
 | `js/engine.js` | De spelregels: wedstrijden, seizoen, transfers, training en financiën |
 | `js/career.js` | Bestuursdoelen, gebeurtenissen, derby's en mijlpalen |
 | `js/sponsorship.js` | Sponsorplekken, reclameborden, contracten en het tenue |
+| `js/clubcolors.js` | Clubkleuren kiezen, op het startscherm en bij Sponsors |
 | `js/store.js` | Opslaan, laden en het omzetten van oude saves |
 | `js/ui.js` | Navigatie, meldingen en de live-wedstrijd |
 | `js/staff.js` | Staf: rollen, kandidaten, effecten en salarissen |
@@ -123,7 +125,7 @@ Open daarna `http://localhost:8000`.
 | `js/tutorial.js` | Checklist en tips voor nieuwe managers |
 | `js/matchview.js` | Wedstrijdweergave: veld, tribunes, momentum, statistieken en goal-animatie |
 | `js/views.js` | Alle schermen |
-| `js/utils.js` | Hulpfuncties (geld, logo's, shuffle) |
+| `js/utils.js` | Hulpfuncties (geld, logo's, kleuren, shuffle) |
 | `js/icons.js` | Iconenset (Tabler Icons, MIT) die emoji in de interface vervangt |
 | `fonts/` | Inter en Barlow Condensed (SIL Open Font License), lokaal voor offline gebruik |
 
