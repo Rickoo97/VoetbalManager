@@ -191,6 +191,7 @@ export const App = {
         const last = +sessionStorage.getItem('ovm_restart') || 0;
         if(Date.now() - last < 5000) return; // nooit in een kringetje herladen
         sessionStorage.setItem('ovm_restart', Date.now());
+        Store._closing = true;
         location.reload();
     },
 
@@ -220,7 +221,7 @@ export const App = {
     sync() {
         clearTimeout(this._syncTimer);
         this._syncTimer = setTimeout(() => {
-            if(this._stepping) return;
+            if(this._stepping || Store._closing) return; // het spel herlaadt al: nu geen stappen meer zetten
             const want = this._depth(), have = history.state?.depth || 0, tab = Store.state.ui.currentTab;
             if(want < have) {
                 this._stepping = true;
@@ -253,15 +254,18 @@ export const App = {
     // WISSELEN VAN APP
     // ------------------------------------------------------------------
     _initReturn() {
+        // Zelfde spel in een ander venster (tabblad én app): het venster dat het laatst speelde, is de baas.
+        // _closing: niet nog eens herladen als er meer wijzigingen binnenkomen, en deze oude stand niet meer opslaan
+        const follow = () => {
+            if(Store._closing || !Store.changedElsewhere()) return false;
+            Store._closing = true;
+            location.reload();
+            return true;
+        };
         document.addEventListener('visibilitychange', () => {
-            if(document.hidden) { // de telefoon kan de app nu afsluiten
-                Store.rememberTab();
-                return Engine.keepHalftime();
-            }
-            if(Store.changedElsewhere()) return location.reload();
-            this.checkUpdate();
+            if(document.hidden) return Store.rememberTab(); // de telefoon kan de app nu afsluiten
+            if(!follow()) this.checkUpdate();
         });
-        // Zelfde spel in een ander venster (tabblad én app): het venster dat het laatst speelde, is de baas
-        window.addEventListener('storage', () => { if(!document.hidden && Store.changedElsewhere()) location.reload(); });
+        window.addEventListener('storage', () => { if(!document.hidden) follow(); });
     }
 };

@@ -1422,6 +1422,7 @@ processMatchday(opts = {}) {
         // Rust: toon de eerste helft live en wacht op de keuzes van de speler
         if(this._pendingMatch) {
             this._pendingReport = report;
+            this.keepHalftime();
             this._showPendingMatch();
             return;
         }
@@ -1442,31 +1443,34 @@ processMatchday(opts = {}) {
         });
     },
 
-    // Een telefoon sluit een app op de achtergrond soms af. Midden in een wedstrijd slaan we het spel niet
-    // op, dus bewaren we de stand apart; bij het openen ga je verder in de rust van dezelfde wedstrijd.
+    // Midden in een wedstrijd slaan we het spel niet op. Een telefoon sluit een app soms zonder seintje af
+    // (wegvegen, lege batterij), dus bewaren we de stand apart zodra de wedstrijd begint, tot die is afgelopen.
+    // Bij het openen ga je dan verder in de rust van dezelfde wedstrijd.
     keepHalftime() {
         const pm = this._pendingMatch;
-        if(!pm) return;
         try {
             localStorage.setItem(Store.halftimeKey(), JSON.stringify({ version: CONFIG.version, state: Store.state, h: pm.h.id, a: pm.a.id, first: pm.first, report: this._pendingReport }));
         } catch(e) { /* opslag vol: dan begint de wedstrijd straks opnieuw */ }
     },
     resumeHalftime() {
-        const raw = localStorage.getItem(Store.halftimeKey());
+        const raw = localStorage.getItem(Store.halftimeKey()), now = Store.state;
         if(!raw) return;
-        localStorage.removeItem(Store.halftimeKey());
         try {
-            const x = JSON.parse(raw), now = Store.state;
-            if(x.version !== CONFIG.version || x.state.club.id !== now.club.id || x.state.game.season !== now.game.season || x.state.game.day !== now.game.day) return;
+            const x = JSON.parse(raw), same = x.version === CONFIG.version && x.state.club.id === now.club.id && x.state.game.season === now.game.season && x.state.game.day === now.game.day;
             const teams = x.state.competitions[x.state.club.division], h = teams.find(t => t.id === x.h), a = teams.find(t => t.id === x.a);
-            if(!h || !a) return;
-            Store.state = x.state;
-            this._pendingMatch = { h, a, first: x.first };
-            this._pendingReport = x.report;
-            this._interactive = true;
-            UI.render();
-            this._showPendingMatch(true);
-        } catch(e) { /* onleesbaar: speel de ronde gewoon opnieuw */ }
+            if(same && h && a) {
+                Store.state = x.state;
+                this._pendingMatch = { h, a, first: x.first };
+                this._pendingReport = x.report;
+                this._interactive = true;
+                UI.render();
+                return this._showPendingMatch(true);
+            }
+        } catch(e) {
+            Store.state = now;
+            this._pendingMatch = null;
+        }
+        localStorage.removeItem(Store.halftimeKey()); // onleesbaar of van een andere ronde: speel gewoon opnieuw
     },
 
     // Tweede deel van de speelronde (na alle wedstrijden)
