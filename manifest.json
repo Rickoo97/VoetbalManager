@@ -1,25 +1,27 @@
 {
+  "id": "/",
   "name": "Online Voetbal Manager",
   "short_name": "VoetbalManager",
-  "description": "Snelle voetbalmanagement-sim die volledig in de browser draait.",
+  "description": "Bouw je eigen voetbalclub op: opstelling, transfers, jeugd en stadion. Speelt ook zonder internet.",
   "start_url": ".",
+  "scope": ".",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#0f172a",
   "theme_color": "#0f172a",
   "lang": "nl",
+  "dir": "ltr",
+  "categories": ["games", "sports"],
   "icons": [
-    {
-      "src": "icons/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "icons/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
-    }
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "icons/scherm-overzicht.jpg", "sizes": "824x1830", "type": "image/jpeg", "form_factor": "narrow", "label": "Overzicht met je volgende wedstrijd" },
+    { "src": "icons/scherm-wedstrijd.jpg", "sizes": "824x1830", "type": "image/jpeg", "form_factor": "narrow", "label": "Wedstrijd live volgen" },
+    { "src": "icons/scherm-opstelling.jpg", "sizes": "824x1830", "type": "image/jpeg", "form_factor": "narrow", "label": "Opstelling en tactiek" },
+    { "src": "icons/scherm-stadion.jpg", "sizes": "824x1830", "type": "image/jpeg", "form_factor": "narrow", "label": "Je stadion laten groeien" }
   ]
 }

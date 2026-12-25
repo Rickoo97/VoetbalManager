@@ -5,6 +5,7 @@ import { UTILS } from './utils.js';
 import { CONFIG } from './config.js';
 import { MatchView, SPEEDS } from './matchview.js';
 import { Tutorial } from './tutorial.js';
+import { App } from './app.js';
 
 export const UI = {
     elements: {},
@@ -32,7 +33,7 @@ export const UI = {
 
     handleClicks(e) {
         const t = e.target;
-        if(Tutorial.handleClick(t)) return;
+        if(Tutorial.handleClick(t) || App.handleClick(t)) return;
 
         // --- GLOBAL BUTTONS (ID Check met closest voor veiligheid) ---
         const playBtn = t.closest('#btn-continue, [data-play-match]');
@@ -66,7 +67,7 @@ export const UI = {
         const pickSlot = t.closest('[data-pick-slot]');
         if(pickSlot) {
             const n = parseInt(pickSlot.dataset.pickSlot, 10);
-            if(n !== Store.currentSlot()) { localStorage.setItem("ovm_current_slot", String(n)); this.render(); }
+            if(n !== Store.currentSlot()) { Store.pickSlot(n); this.render(); }
             return;
         }
         const delSlot = t.closest('[data-delete-slot]');
@@ -165,7 +166,7 @@ export const UI = {
         if(t.closest('#btn-import-save')) {
             const area = document.getElementById('import-area');
             if(area && area.value.trim()) {
-                this.confirm("Save importeren?", "Dit overschrijft je huidige spel. Doorgaan?", () => Store.importSave(area.value), { yesLabel: "Importeer" });
+                this.confirm("Save importeren?", area.value.trim().startsWith(Store.BUNDLE) ? "Dit overschrijft je carrières in dit spel. Doorgaan?" : "Dit overschrijft je huidige spel. Doorgaan?", () => Store.importSave(area.value), { yesLabel: "Importeer" });
             } else {
                 this.toast("Plak eerst een save-code.");
             }
@@ -198,6 +199,8 @@ export const UI = {
         
         const content = document.createElement('div');
         content.className = 'modal-content';
+        content.setAttribute('role', 'dialog');
+        content.setAttribute('aria-modal', 'true');
 
         if(cfg.title) {
             const header = document.createElement('div');
@@ -219,7 +222,17 @@ export const UI = {
             inputEl.type = cfg.input.type || 'text';
             inputEl.value = cfg.input.value ?? '';
             inputEl.className = 'modal-input';
+            inputEl.onfocus = () => setTimeout(() => inputEl.select?.(), 0); // meteen overtypen
             content.appendChild(inputEl);
+            if(cfg.input.money) {
+                // Cijfertoetsenbord, met het bedrag leesbaar eronder
+                inputEl.inputMode = 'numeric';
+                const readable = document.createElement('div');
+                readable.className = 'modal-amount';
+                inputEl.oninput = () => { readable.textContent = inputEl.value ? UTILS.fmtMoney(Math.round(+inputEl.value)) : ''; };
+                inputEl.oninput();
+                content.appendChild(readable);
+            }
         }
 
         const footer = document.createElement('div');
@@ -228,6 +241,8 @@ export const UI = {
             const btnEl = document.createElement('button');
             btnEl.className = b.class || 'secondary';
             btnEl.textContent = b.label;
+            // Hiermee sluit de terugknop de melding: een knop zonder gevolgen, of een die als 'cancel' is gemerkt
+            if(b.cancel || (!b.onClick && b.class !== 'danger')) btnEl.dataset.cancel = '';
             btnEl.onclick = (ev) => {
                 ev.stopPropagation();
                 this.closeModal(overlay);
@@ -256,13 +271,14 @@ export const UI = {
         const next = this.modalQueue.shift();
         if(!next) return;
         this.modalOpen = true;
+        App.sync();
         if(next.liveMatch) {
             this._buildLiveMatch(next.liveMatch, next.meta || {});
             return;
         }
         const { overlay, inputEl } = this._buildModal(next);
         document.body.appendChild(overlay);
-        if(inputEl) inputEl.focus();
+        if(inputEl && !App.isTouch()) inputEl.focus(); // op een telefoon zou het toetsenbord de uitleg meteen bedekken
     },
 
     // --- LIVE WEDSTRIJD WEERGAVE ---
@@ -340,6 +356,7 @@ export const UI = {
         const speedRow = box.querySelector('#live-speed');
         const btnSkip = box.querySelector('#live-skip');
         const btnDone = box.querySelector('#live-done');
+        const footer = box.querySelector('.modal-footer');
         let timer = null;
         const stop = () => { clearTimeout(timer); timer = null; };
 
@@ -392,7 +409,7 @@ export const UI = {
             mv.resetBall();
             htState = 'waiting';
             speedRow.style.display = 'none';
-            btnSkip.style.display = 'none';
+            footer.style.display = 'none'; // anders valt de lege knoppenbalk over 'Start tweede helft'
             const info = ht.info || {};
             const choice = { tactic: info.tactic, talk: 'none', subOut: '', subIn: '' };
             const hurt = (info.lineup || []).find(p => p.hurt);
@@ -445,7 +462,8 @@ export const UI = {
                     eventIdx = 0;
                 }
                 speedRow.style.display = '';
-                btnSkip.style.display = '';
+                footer.style.display = '';
+                box.scrollTop = 0;
                 const row = document.createElement('div');
                 row.className = 'live-event live-note';
                 row.textContent = "▶ Tweede helft" + (full && full.note && full.note.includes('Na rust') ? ' — ' + full.note.split(' · ').filter(n => /Na rust|Wissel|💬/.test(n)).join(' · ') : '');
@@ -479,6 +497,7 @@ export const UI = {
             speedRow.style.display = 'none';
             btnSkip.style.display = 'none';
             btnDone.style.display = 'inline-block';
+            btnDone.dataset.cancel = '';
         };
 
         const tick = () => {
@@ -496,27 +515,44 @@ export const UI = {
             schedule(pause);
         };
 
-        schedule();
+        // Even naar een andere app? Dan wacht de wedstrijd tot je terug bent
+        let waiting = false;
+        const onSwitch = () => {
+            if(document.hidden && timer) { stop(); waiting = true; }
+            else if(!document.hidden && waiting) { waiting = false; schedule(400); }
+        };
+        document.addEventListener('visibilitychange', onSwitch);
+        if(meta.resume && ht) showHalftime(); else schedule();
         btnSkip.onclick = finish;
-        btnDone.onclick = () => { stop(); this.closeModal(overlay); };
+        btnDone.onclick = () => { stop(); document.removeEventListener('visibilitychange', onSwitch); this.closeModal(overlay); };
     },
 
     closeModal(overlay) {
         overlay.remove();
         this.modalOpen = false;
         this._processModalQueue();
+        App.sync();
+    },
+
+    // Terugknop of Escape: sluit de bovenste melding alsof je op Annuleren, Sluiten of OK tikt.
+    // Geeft false als je eerst een keuze moet maken (of de wedstrijd nog bezig is).
+    dismissModal() {
+        const btn = [...document.querySelectorAll('.modal-overlay')].pop()?.querySelector('[data-cancel]');
+        if(!btn) return false;
+        btn.click();
+        return true;
     },
 
     // Melding met 1 OK-knop
     alert(title, html, onClose) {
-        this.modalQueue.push({ title, html, buttons: [{ label: 'OK', class: 'primary', onClick: onClose }] });
+        this.modalQueue.push({ title, html, buttons: [{ label: 'OK', class: 'primary', onClick: onClose, cancel: true }] });
         this._processModalQueue();
     },
 
     // Ja/Nee vraag
     confirm(title, html, onYes, opts = {}) {
         this.modalQueue.push({ title, html, buttons: [
-            { label: opts.noLabel || 'Annuleren', class: 'secondary', onClick: opts.onNo },
+            { label: opts.noLabel || 'Annuleren', class: 'secondary', onClick: opts.onNo, cancel: true },
             { label: opts.yesLabel || 'Bevestigen', class: opts.danger ? 'danger' : 'primary', onClick: onYes }
         ]});
         this._processModalQueue();
@@ -524,7 +560,7 @@ export const UI = {
 
     // Invoer vragen (bv. transferbod)
     prompt(title, html, defaultValue, onSubmit) {
-        this.modalQueue.push({ title, html, input: { type: 'number', value: defaultValue }, buttons: [
+        this.modalQueue.push({ title, html, input: { type: 'number', value: defaultValue, money: true }, buttons: [
             { label: 'Annuleren', class: 'secondary' },
             { label: 'Bevestig', class: 'primary', onClick: (v) => onSubmit(v) }
         ]});
@@ -783,7 +819,10 @@ export const UI = {
             const main = document.querySelector('.main-content');
             if(main) main.scrollTop = 0;
             this._lastTab = tab;
+            Store.rememberTab();
         }
+        document.body.classList.toggle('is-welcome', tab === 'welcome');
+        App.sync();
     },
 
     // Back-upbestand gekozen bij Instellingen
