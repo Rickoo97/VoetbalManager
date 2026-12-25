@@ -225,12 +225,14 @@ export const Store = {
         UI.applyTheme();
     },
 
-    startGame(customName, mode = 'easy') {
+    // De naam wordt in HTML gebruikt, dus geen speciale tekens
+    cleanClubName: (name) => (name || "").replace(/[<>&"']/g, "").trim().slice(0, 30) || "Mijn Club FC",
+
+    startGame(customName, mode = 'easy', colors = null) {
         const diff = CONFIG.difficulties[mode] || CONFIG.difficulties.easy;
         this.state.game.mode = CONFIG.difficulties[mode] ? mode : 'easy';
-        // Sanitize: naam wordt in HTML gebruikt, dus geen speciale tekens
-        const cleanName = (customName || "").replace(/[<>&"']/g, "").trim().slice(0, 30);
-        this.state.club.name = cleanName || "Mijn Club FC";
+        this.state.club.name = this.cleanClubName(customName);
+        this.state.clubColors = colors ? { [this.state.club.name]: colors } : {}; // zie UTILS.clubColors
         this.state.club.budget = diff.startBudget;
         this.state.club.facilities = { stadium: 1, training: 1, medical: 1 };
         this.state.club.tactic = "neutral";
@@ -359,7 +361,7 @@ export const Store = {
                 if(raw) {
                     const s = JSON.parse(raw);
                     if(s && s.club && Array.isArray(s.team) && s.team.length > 0) {
-                        info = { club: s.club.name, division: s.club.division, season: s.game ? s.game.season : 1, day: s.game ? s.game.day : 1,
+                        info = { club: s.club.name, colors: UTILS.clubColors(s.club.name, s.clubColors || {}), division: s.club.division, season: s.game ? s.game.season : 1, day: s.game ? s.game.day : 1,
                                  mode: s.game ? s.game.mode : null, unemployed: !!(s.manager && s.manager.unemployed) };
                     }
                 }

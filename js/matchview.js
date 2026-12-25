@@ -21,28 +21,25 @@ function rng(seed) {
     };
 }
 
-function lum(hex) {
-    const n = parseInt(String(hex).replace('#', '').padEnd(6, '0').slice(0, 6), 16);
-    const c = [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
-    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-}
 function colorDist(a, b) {
     const p = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
     const x = p(a), y = p(b);
     return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
 }
-const textOn = hex => lum(hex) > 0.4 ? '#0f172a' : '#ffffff';
+const textOn = hex => UTILS.lum(hex) > 0.4 ? '#0f172a' : '#ffffff';
 
 export const SPEEDS = { 1: 140, 2: 70, 4: 35 };
 const ICONS = { goal: '⚽', red: '🟥', yellow: '🟨', injury: '🚑', sub: '🔁' };
 
 export const MatchView = {
-    // Kleuren van beide ploegen; als ze te veel op elkaar lijken speelt de uitploeg in wit/donker
+    // Kleuren van beide ploegen. Donkergroen valt weg op het gras: dan de tweede kleur. Lijken ze te veel
+    // op elkaar, dan speelt de uitploeg in wit/donker.
     teamColors(m) {
-        const hc = Engine.getClubColors(m.home), ac = Engine.getClubColors(m.away);
-        let home = hc.main, away = ac.main;
-        if(colorDist(home, away) < 90) away = colorDist(home, ac.sec) >= 90 ? ac.sec : (lum(home) > 0.5 ? '#1e293b' : '#f8fafc');
-        return { home, away };
+        const seen = c => colorDist(c, '#2f8a45') >= 60;
+        const kits = [m.home, m.away].map(n => { const { main, sec } = UTILS.clubColors(n); return seen(main) ? [main, sec] : seen(sec) ? [sec, main] : ['#f8fafc', main]; });
+        const [home] = kits[0], [away, spare] = kits[1];
+        if(colorDist(home, away) >= 90) return { home, away };
+        return { home, away: seen(spare) && colorDist(home, spare) >= 90 ? spare : UTILS.lum(home) > 0.5 ? '#1e293b' : '#f8fafc' };
     },
 
     // Vaste 'sfeer'-gebeurtenissen + balbezit/momentum per minuut
@@ -163,8 +160,10 @@ export const MatchView = {
         const stands = box.querySelectorAll('.lp-stand');
         const statsEl = box.querySelector('#lp-stats');
         const col = this.teamColors(m);
+        // Balken en grafiek staan op een donkere of lichte kaart: daar zou zwart of wit wegvallen
+        const [barH, barA] = [col.home, col.away].map(c => UTILS.readable(c, Store.state.ui.theme === 'light'));
         let fl = this.buildFlavor(m, meta);
-        box.style.setProperty('--home', col.home); box.style.setProperty('--away', col.away);
+        box.style.setProperty('--home', barH); box.style.setProperty('--away', barA);
         let drawn = 0, lastPos = { x: 50, y: 50 };
         const st = { shots: [0, 0], ont: [0, 0], yellow: [0, 0], red: [0, 0], possSum: 0, possN: 0 };
         const reds = { home: 0, away: 0 };
@@ -217,7 +216,7 @@ export const MatchView = {
             let svg = '';
             for(let min = drawn + 1; min <= upTo; min++) {
                 const v = fl.mom[min] || 0, h = Math.max(0.4, Math.abs(v) * 14);
-                svg += `<rect x="${min - 1 + 0.1}" y="${v >= 0 ? 15 - h : 15}" width="0.8" height="${h.toFixed(2)}" fill="${v >= 0 ? col.home : col.away}" opacity="${0.55 + Math.abs(v) * 0.45}"/>`;
+                svg += `<rect x="${min - 1 + 0.1}" y="${v >= 0 ? 15 - h : 15}" width="0.8" height="${h.toFixed(2)}" fill="${v >= 0 ? barH : barA}" opacity="${0.55 + Math.abs(v) * 0.45}"/>`;
             }
             if(svg) momG.insertAdjacentHTML('beforeend', svg);
             drawn = Math.max(drawn, upTo);
