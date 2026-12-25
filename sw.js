@@ -2,7 +2,7 @@
 // - Alle bestanden van één versie staan samen in de cache, dus nooit een mix van oud en nieuw.
 // - Een nieuwe versie wordt op de achtergrond klaargezet; js/app.js wisselt bij de volgende start.
 // - Nieuw bestand in het spel? Zet het ook in ASSETS.
-const VERSION = '3.30.0';
+const VERSION = '3.30.1';
 const CACHE_NAME = `ovm-cache-v${VERSION}`;
 
 const ASSETS = [
