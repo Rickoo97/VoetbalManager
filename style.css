@@ -42,7 +42,7 @@ body.light-mode {
 /* --- BASIS STYLES --- */
 * { box-sizing: border-box; }
 /* Voelt als een app: niet verversen door omlaag te trekken, niet doorveren, geen zoom bij dubbeltikken */
-html { height: 100%; overflow: hidden; overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html { --top: env(safe-area-inset-top); height: 100%; overflow: hidden; overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   overscroll-behavior: none;
   touch-action: manipulation;
@@ -55,6 +55,12 @@ body {
   height: 100dvh; /* iOS/PWA: houdt rekening met adres- en home-balk */
   overflow: hidden; /* Scrollen gebeurt in de main area */
 }
+
+/* App op een iPhone: iOS 26 rekent het scherm een statusbalk te laag zolang de pagina niet minstens zo hoog is als
+   het toestel. Dan blijft er onder het menu een lege strook over. */
+.ios-app { min-height: min(100lvh, calc(100% + env(safe-area-inset-top))); }
+/* iOS 26 maakt ook alles tot zo'n 30px onder de statusbalk wazig; dat is niet uit te zetten, dus begint het spel eronder */
+.ios26 { --top: calc(env(safe-area-inset-top) + min(30px, env(safe-area-inset-top))); }
 
 /* --- LAYOUT (Sidebar + Main) --- */
 .app-layout {
@@ -734,7 +740,7 @@ button.chip { color: inherit; font: inherit; } button.chip.active { color: var(-
 
 /* MODAL */
 .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 3000;
-  padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); }
+  padding: calc(8px + var(--top)) calc(12px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); }
 .modal-content { background: var(--bg-card); padding: 20px 20px 0; border-radius: 12px; width: 100%; max-width: 500px; border: 1px solid var(--border); max-height: min(100%, 760px); overflow-y: auto; overscroll-behavior: contain; }
 .modal-amount { margin-top: 6px; min-height: 20px; font-size: 14px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .modal-body { line-height: 1.5; }
@@ -905,6 +911,7 @@ button.chip { color: inherit; font: inherit; } button.chip.active { color: var(-
   text-shadow: 0 1px 2px rgba(0,0,0,0.5);
   box-shadow: 0 2px 4px rgba(0,0,0,0.2);
   border: 2px solid rgba(255,255,255,0.2);
+  background-origin: border-box !important; /* anders herhaalt het verloop zich in de rand */
   flex-shrink: 0;
   user-select: none;
 }
@@ -1038,7 +1045,7 @@ span.only-sm.muted { font-size: 12px; font-weight: 400; }
   .main-content {
     height: 100%;
     overflow-y: auto;           /* Inhoud moet scrollen */
-    padding-bottom: calc(80px + env(safe-area-inset-bottom)); /* Extra ruimte onderin voor de balk */
+    padding-bottom: calc(65px + env(safe-area-inset-bottom)); /* hoogte van de menubalk */
   }
 
   .view-container {
@@ -1048,7 +1055,7 @@ span.only-sm.muted { font-size: 12px; font-weight: 400; }
   /* 5. Header compacter maken */
   .top-header {
     height: auto;
-    padding: calc(8px + env(safe-area-inset-top)) 15px 10px; /* onder de statusbalk/notch als app op de iPhone */
+    padding: calc(8px + var(--top)) 15px 10px; /* onder de statusbalk/notch als app op de iPhone */
     flex-direction: column;     /* Onder elkaar */
     gap: 6px;
   }
@@ -1108,7 +1115,7 @@ span.only-sm.muted { font-size: 12px; font-weight: 400; }
     font-size: 13px !important;
   }
   .is-welcome .main-content { padding-bottom: env(safe-area-inset-bottom); }  /* startscherm heeft geen menubalk */
-  .is-welcome .view-container { padding-top: calc(15px + env(safe-area-inset-top)); }
+  .is-welcome .view-container { padding-top: calc(15px + var(--top)); }
   .view-container { overscroll-behavior: contain; }
   th, td { padding-left: 5px; padding-right: 5px; }
 

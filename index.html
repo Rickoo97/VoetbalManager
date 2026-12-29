@@ -28,6 +28,8 @@
   <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/start-828x1792.png">
   <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/start-750x1334.png">
 
+  <!-- iPhone-app op het beginscherm; ios26 legt een waas over de bovenrand (zie "App op een iPhone" in style.css) -->
+  <script>if(navigator.standalone) document.documentElement.classList.add('ios-app', ...(CSS.supports('anchor-name: --a') ? ['ios26'] : []));</script>
   <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css"/>
 </head>
@@ -44,7 +46,7 @@
   <aside class="sidebar">
     <div class="brand">
       <div class="logo-icon">⚽</div>
-      <div class="brand-text">Online VM <span class="badge">v3.30.1</span></div>
+      <div class="brand-text">Online VM <span class="badge">v3.30.2</span></div>
     </div>
 
     <nav id="main-nav" class="nav-links"></nav>
